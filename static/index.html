@@ -4,7 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>黄金实时监控与反转预警系统</title>
-<link rel="stylesheet" href="style.css">
+<script>
+/* 分享码透传：从 URL 读取 sharecode 并拼到 style.css / app.js / API 请求上。
+   这样在无 Cookie 的环境（内嵌 iframe、隐私模式、第三方 Cookie 被拦截的 WebView）里，
+   静态资源与接口不会 403，页面不会永远停在“正在载入实时数据…”。 */
+(function(){
+  var code='';
+  try{ code=new URLSearchParams(location.search).get('sharecode')||''; }catch(e){}
+  window.__SC__=code;
+  window.__SC_Q__=code?('?sharecode='+encodeURIComponent(code)):'';
+  var l=document.createElement('link');
+  l.rel='stylesheet';
+  l.href='style.css'+window.__SC_Q__;
+  document.head.appendChild(l);
+})();
+</script>
+<style>
+/* 样式表尚未加载时的最小兜底，避免白屏 */
+body{background:#0a0d14;color:#e6edf7;margin:0;
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",-apple-system,"Segoe UI",Roboto,sans-serif}
+.loading{padding:60px 20px;text-align:center;color:#9aa8bf}
+</style>
 </head>
 <body>
 
@@ -28,8 +48,29 @@
 <div class="wrap">
   <div id="err" class="err" style="display:none"></div>
   <div id="app"><div class="loading">正在载入实时数据…</div></div>
+  <noscript>
+    <div style="background:rgba(240,84,76,.1);border:1px solid rgba(240,84,76,.3);color:#f0544c;
+                padding:12px;border-radius:8px;font-size:12px;margin-top:14px">
+      本页需要启用 JavaScript 才能加载实时数据。请在浏览器设置中允许脚本后刷新页面。
+    </div>
+  </noscript>
 </div>
 
-<script src="app.js"></script>
+<script>
+/* 动态注入 app.js 并带分享码；加载失败时给出可读提示，不再白屏 */
+(function(){
+  var s=document.createElement('script');
+  s.src='app.js'+(window.__SC_Q__||'');
+  s.onerror=function(){
+    var app=document.getElementById('app');
+    if(!app)return;
+    app.innerHTML='<div style="background:rgba(240,84,76,.1);border:1px solid rgba(240,84,76,.3);'
+      +'color:#f0544c;padding:12px;border-radius:8px;font-size:12px">'
+      +'脚本加载失败：分享链接可能不完整，或资源被浏览器/网络拦截。'
+      +'请确认链接带上 ?sharecode=… 后重新打开。</div>';
+  };
+  document.body.appendChild(s);
+})();
+</script>
 </body>
 </html>

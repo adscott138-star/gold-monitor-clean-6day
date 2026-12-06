@@ -255,6 +255,18 @@ td.num{font-variant-numeric:tabular-nums;font-weight:600}
 .loading{padding:60px;text-align:center;color:var(--txt3);font-size:13px}
 .err{background:rgba(240,84,76,.1);border:1px solid rgba(240,84,76,.3);color:var(--up);
   padding:12px;border-radius:8px;font-size:12px;margin-bottom:14px}
+/* 数据口径与修订说明：中性可折叠卡片，避免与真实错误横幅混淆 */
+.revnote{margin-bottom:14px;background:var(--bg2);border:1px solid var(--line);
+  border-radius:var(--r);padding:0 14px}
+.revnote>summary{cursor:pointer;color:var(--txt2);font-size:12px;padding:11px 0;
+  list-style:none;user-select:none;outline:none}
+.revnote>summary::-webkit-details-marker{display:none}
+.revnote>summary::before{content:'▸ ';color:var(--txt3)}
+.revnote[open]>summary::before{content:'▾ '}
+.revnote>summary:hover{color:var(--gold)}
+.revnote-body{color:var(--txt3);font-size:11px;line-height:1.8;padding:10px 0 12px;
+  border-top:1px solid var(--line);margin-top:2px}
+.revnote-body b{color:var(--txt2)}
 .stale{font-size:10px;color:var(--warn)}
 
 /* 修订版：表格颜色只表示数值涨跌；缺失不是方向信号。 */

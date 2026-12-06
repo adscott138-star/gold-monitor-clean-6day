@@ -2,6 +2,9 @@
 const REFRESH_SEC=30;
 let AUTO=true,TIMER=null,COUNTDOWN=REFRESH_SEC,LAST=null,REQUEST_SEQ=0,SCEN_PROBS=null,SCEN_SEQ=0;
 const $=s=>document.querySelector(s);
+/* 分享码透传：所有 API 请求都带上 URL 里的 sharecode，解除对 Cookie 的强依赖 */
+const SC=(()=>{try{return window.__SC__||new URLSearchParams(location.search).get('sharecode')||'';}catch(e){return '';}})();
+function withCode(u){if(!SC)return u;return u+(u.indexOf('?')<0?'?':'&')+'sharecode='+encodeURIComponent(SC);}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
 function fmt(v,dp=2){return finite(v)?v.toLocaleString('zh-CN',{minimumFractionDigits:dp,maximumFractionDigits:dp}):'—';}
@@ -27,11 +30,35 @@ function mktTile([key,name,dp],vals){const v=vals[key]||{};const ok=v.status==='
 function ring(total){const C=2*Math.PI*52,ratio=finite(total)?Math.max(0,Math.min(100,total))/100:0;return `<div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--bg3)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--gold)" stroke-width="9" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-ratio)}"/></svg><div class="num"><b>${num(total,1)}</b><span>规则评分 / 100</span></div></div>`;}
 function dimCard(x){return `<div class="dim ${x.active?'':'inactive'}"><div class="hd"><span class="nm">${esc(x.name)}</span><span class="w">原权重 ${fmt(x.weight*100,0)}%</span></div><div class="hd"><span class="sc">${fmt(x.score,1)}</span><span class="muted">${x.active?'有效权重 '+fmt(x.norm_weight*100,1)+'%':'已退出'}</span></div><div class="bar"><i style="width:${x.active?x.score:0}%;background:var(--gold)"></i></div><div class="desc">${esc(x.desc)}</div><div class="calc">${esc(x.note)}</div></div>`;}
 function scenarioLocal(d){const rows=d.scenarios.rows.map(r=>({...r}));if(SCEN_PROBS){const tw=Object.values(SCEN_PROBS).reduce((a,b)=>a+b,0);if(tw>0)rows.forEach(r=>r.eff_prob=SCEN_PROBS[r.id]/tw*100);}const target=finite(d.indicators.gold)?rows.reduce((a,r)=>a+r.mid*(r.eff_prob/100),0):null;return {rows,target};}
-function render(d){
+/* 快照局部缺字段时按空值降级，避免整页被一个缺失对象带崩（尤其 sources.tv） */
+function withDefaults(d){
+ d=d||{};
+ d.sources=d.sources||{};
+ d.sources.tv=d.sources.tv||{values:{},ok_count:0,status:'unknown'};
+ d.indicators=d.indicators||{};
+ d.score=d.score||{dims:[],coverage:0,note:'',verdict:'—',total:null};
+ d.alerts=d.alerts||{signals:[],bull_groups:[],bear_groups:[],bull_count:0,bear_count:0,
+   bull_total:0,bear_total:0,known_count:0,unknown_count:0,level:'—',action:'—',note:''};
+ d.levels=d.levels||{resistance:[],support:[],spot:null};
+ d.quality=d.quality||{fields:{},note:'',valid_count:0,total_count:0};
+ d.transmission=d.transmission||{rows:[],audit_note:'',execution_note:'',risk_formula:'',cny_gold_per_g:null};
+ d.compare=d.compare||{baselines:[],rows:[],policy:{},note:''};
+ d.compare.baselines=d.compare.baselines||[];
+ d.compare.rows=d.compare.rows||[];
+ d.policy=d.policy||{};
+ d.views=d.views||[];
+ d.fomc=d.fomc||[];
+ d.tech_ratings=d.tech_ratings||[];
+ d.scenarios=d.scenarios||{rows:[],basis:'',horizon:''};
+ d.scenarios.rows=d.scenarios.rows||[];
+ return d;
+}
+function render(raw){
+ const d=withDefaults(raw);
  const i=d.indicators,sc=d.score,al=d.alerts,lv=d.levels,q=d.quality,t=d.transmission;
  const quote=d.sources.tv?.values?.gold_spot||{};
  const drawdown=finite(i.gold)&&finite(i.gold_high52)&&i.gold_high52>0?(i.gold/i.gold_high52-1)*100:null;
- let html=`<div class="err" style="display:block;margin-bottom:15px">一手源补全版 · 纽约联储/美联储/EIA/LBMA/WGC/ECB/CBOE/BEA/芝加哥联储官方直连＋CBOT期货观察；SPDR官方档案、ICE高收益债OAS(FRED)、PCE通胀意外、FRED断连序列(非农/广义美元/债务GDP比)采用静态快照核录（刷新时更新、不实时外链）；中国央行黄金储备按央行10月官方发布经央广网多源核录；六天对照表已补全COMEX期金(源页核录)、SPDR每日持仓(官方档案)、CFTC周度净多(官方发布日历)、Brent现货(EIA官方)等真实历史；黄金/美元指数补足24个已完成交易日OHLC(含11-19，预警按实际截止日判定并标注滞后)；原油现货取EIA官方(未发布日缺值)；Investing禁用接口数据已由动态源补齐：期货日线(COMEX期金/WTI/Brent等9品种)由comexlive.org补、现货金XAU/USD由新浪财经XAU日线补(同日差±0.06%)、美元指数DXY由东方财富100.UDI补(同日差0~0.15%)；美债收益率(2Y/10Y/30Y)与10年期TIPS实际收益率因财政部官方CSV整体404改由东方财富券商日线补齐(同日10Y差≤0.01pp、TIPS差≤0.06pp，券商口径非官方indicative bid、休市日仍可能有报价)，BEI按同日名义减实际派生；WTI/Brent现货补入EIA官方日度XLSX(未发布日如12-02保持缺失、不冒充期货)，期货另由新浪CL/OIL交叉核对；USDIDX衍生指标无对应源保持缺失；现货期货口径不混；历史评分按设计不回算；新增多资产即时行情(TradingView，27项/六大类)，价格为抓取快照、非结算价；新增数据源comexlive.org(COMEX期金/WTI/Brent期货日线历史＋实时快照，期货口径非现货、不评分)与TradingView市场概览目录(/markets/ 官方各板块焦点品种分类，非报价、仅覆盖披露与映射核对)；机构观点扩至12家(华尔街7+国内5，均允许域名原文核验)，平台技术综合评级10条单列成独立板块、与机构观点严格分开；新增国外主流平台TradingView当日快照按UTC日归档(现货金/期金/DXY/10Y/WTI/Brent)，让数据库在日历新一天(如2026-12-03)有可核记录，明确为抓取快照非收盘、不进评分/预警、六天表仍按已完成交易日收盘准入。${esc(al.level)}：${esc(al.action)}</div>`;
+ let html=`<details class="revnote"><summary>数据口径与修订说明（点击展开，不影响实时数据）</summary><div class="revnote-body">一手源补全版 · 纽约联储/美联储/EIA/LBMA/WGC/ECB/CBOE/BEA/芝加哥联储官方直连＋CBOT期货观察；SPDR官方档案、ICE高收益债OAS(FRED)、PCE通胀意外、FRED断连序列(非农/广义美元/债务GDP比)采用静态快照核录（刷新时更新、不实时外链）；中国央行黄金储备按央行10月官方发布经央广网多源核录；六天对照表已补全COMEX期金(源页核录)、SPDR每日持仓(官方档案)、CFTC周度净多(官方发布日历)、Brent现货(EIA官方)等真实历史；黄金/美元指数补足24个已完成交易日OHLC(含11-19，预警按实际截止日判定并标注滞后)；原油现货取EIA官方(未发布日缺值)；Investing禁用接口数据已由动态源补齐：期货日线(COMEX期金/WTI/Brent等9品种)由comexlive.org补、现货金XAU/USD由新浪财经XAU日线补(同日差±0.06%)、美元指数DXY由东方财富100.UDI补(同日差0~0.15%)；美债收益率(2Y/10Y/30Y)与10年期TIPS实际收益率因财政部官方CSV整体404改由东方财富券商日线补齐(同日10Y差≤0.01pp、TIPS差≤0.06pp，券商口径非官方indicative bid、休市日仍可能有报价)，BEI按同日名义减实际派生；WTI/Brent现货补入EIA官方日度XLSX(未发布日如12-02保持缺失、不冒充期货)，期货另由新浪CL/OIL交叉核对；USDIDX衍生指标无对应源保持缺失；现货期货口径不混；历史评分按设计不回算；新增多资产即时行情(TradingView，27项/六大类)，价格为抓取快照、非结算价；新增数据源comexlive.org(COMEX期金/WTI/Brent期货日线历史＋实时快照，期货口径非现货、不评分)与TradingView市场概览目录(/markets/ 官方各板块焦点品种分类，非报价、仅覆盖披露与映射核对)；机构观点扩至12家(华尔街7+国内5，均允许域名原文核验)，平台技术综合评级10条单列成独立板块、与机构观点严格分开；新增国外主流平台TradingView当日快照按UTC日归档(现货金/期金/DXY/10Y/WTI/Brent)，让数据库在日历新一天(如2026-12-03)有可核记录，明确为抓取快照非收盘、不进评分/预警、六天表仍按已完成交易日收盘准入。<br><b>当前预警：${esc(al.level)}</b> — ${esc(al.action)}</div></details>`;
  html+=`<div class="hero"><div class="card"><div class="muted">${esc(quote.symbol||'XAU/USD')} · 抓取时刻不是交易所报价时刻 · ${esc(quote.mode||'更新模式待核验')}</div><div class="price-box" style="margin-top:10px"><span class="price mono">${fmt(i.gold)}</span><span class="chg ${dirCls(i.gold_chg)}">${dirTxt(i.gold_chg)}</span></div><div class="price-sub">源报价区间 ${fmt(quote.low)} – ${fmt(quote.high)} · 距52周高点 ${dirTxt(drawdown)} · ATR ${fmt(i.atr)} 美元</div><div class="tickgrid">${[['COMEX',i.comex],['DXY',i.dxy],['实际利率',i.tips10],['10Y',i.us10y],['RSI14',i.rsi],['USD/CNH',i.usdcnh]].map(([name,v])=>`<div class="tk"><div class="k">${name}</div><div class="v">${fmt(v)}</div></div>`).join('')}</div></div><div class="card"><div class="scorebox">${ring(sc.total)}<div><div class="verdict">${esc(sc.verdict)}</div><div class="vmeta">原权重覆盖 ${fmt(sc.coverage*100,0)}%<br>${esc(sc.note)}</div><span class="badge warn">${esc(al.level)}</span><div class="vmeta">已知确认 ${al.known_count}/13；未知 ${al.unknown_count}<br>独立多头组 ${al.bull_groups.length} / 独立空头组 ${al.bear_groups.length}</div></div></div></div></div>`;
  const tvv=(d.sources.tv?.values)||{};const mktCount=Object.values(tvv).filter(v=>v&&v.status==='ok').length;
  const mktHtml=MKT_GROUPS.map(([g,items])=>`<div class="mktgrp"><h4>${esc(g)}</h4><div class="mktgrid">${items.map(x=>mktTile(x,tvv)).join('')}</div></div>`).join('');
@@ -64,14 +91,49 @@ function render(d){
  html+=tailHtml;
  html+=`<div class="foot"><b>免责声明：</b>仅为研究工具，评分、权重和压力区间未经统计校准，不构成投资建议。只用官方及允许的专业平台，不采用自媒体。源不可达、过期、许可缺失或时点不明均披露，不绕过限制。<br>生成 ${esc(d.server_ts||d.collected_at)} · 宏观刷新 ${esc(d.macro?.at||'等待后台结果')} · 历史窗口 ${esc(bs.map(b=>b.date).join('、'))}</div>`;
  $('#app').innerHTML=html;
- $('#app').querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',async()=>{const seq=++SCEN_SEQ,probs={};$('#app').querySelectorAll('input[type=range]').forEach(x=>probs[x.dataset.id]=+x.value);SCEN_PROBS=probs;try{const r=await fetch('/api/scenario',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({probs})});const j=await r.json();if(seq!==SCEN_SEQ)return;if(!j.ok)throw new Error(j.error||'计算失败');$('#scTarget').textContent=fmt(j.data.target,0);$('#scError').textContent='';j.data.rows.forEach(s=>{const box=$('#app').querySelector(`input[data-id="${s.id}"]`).closest('.sc');box.querySelector('.sv b').textContent=fmt(s.eff_prob,1)+'%';});}catch(e){if(seq===SCEN_SEQ)$('#scError').textContent=e.message;}}));
+ $('#app').querySelectorAll('input[type=range]').forEach(el=>el.addEventListener('input',async()=>{const seq=++SCEN_SEQ,probs={};$('#app').querySelectorAll('input[type=range]').forEach(x=>probs[x.dataset.id]=+x.value);SCEN_PROBS=probs;try{const r=await fetch(withCode('/api/scenario'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({probs})});const j=await r.json();if(seq!==SCEN_SEQ)return;if(!j.ok)throw new Error(j.error||'计算失败');$('#scTarget').textContent=fmt(j.data.target,0);$('#scError').textContent='';j.data.rows.forEach(s=>{const box=$('#app').querySelector(`input[data-id="${s.id}"]`).closest('.sc');box.querySelector('.sv b').textContent=fmt(s.eff_prob,1)+'%';});}catch(e){if(seq===SCEN_SEQ)$('#scError').textContent=e.message;}}));
 }
-async function load(force=false){const seq=++REQUEST_SEQ;try{const r=await fetch('/api/snapshot'+(force?'?f=1':''),{cache:'no-store'});const j=await r.json();if(seq!==REQUEST_SEQ)return;if(!j.ok)throw new Error(j.error||'未知错误');LAST=j.data;render(LAST);$('#err').style.display='none';$('#ts').textContent='生成于 '+(LAST.server_ts||LAST.collected_at);const tv=LAST.sources.tv;$('#live').classList.toggle('off',tv.status!=='ok');$('#liveTxt').textContent=(tv.status==='ok'?'行情链路已取得':'行情链路待复核')+' · '+(tv.ok_count||0)+'个符号（不代表宏观全部在线）';}catch(e){if(seq!==REQUEST_SEQ)return;$('#live').classList.add('off');$('#liveTxt').textContent='链路异常';$('#err').style.display='block';$('#err').textContent='获取失败：'+e.message+'；保留上次成功页面。';}}
+let INFLIGHT=false;
+async function load(force=false){
+ if(INFLIGHT&&!force)return;
+ INFLIGHT=true;
+ const seq=++REQUEST_SEQ;
+ try{
+  const r=await fetch(withCode('/api/snapshot'+(force?'?f=1':'')),{cache:'no-store'});
+  const ct=r.headers.get('content-type')||'';
+  if(!ct.includes('json'))throw new Error('服务器返回非 JSON 内容（HTTP '+r.status+'），可能是网关繁忙或访问被拦截');
+  const j=await r.json();
+  if(seq!==REQUEST_SEQ)return;
+  if(!j.ok)throw new Error(j.error||'未知错误');
+  LAST=j.data;
+  render(LAST);
+  $('#err').style.display='none';
+  $('#ts').textContent='生成于 '+(LAST.server_ts||LAST.collected_at||'—');
+  const tv=LAST.sources.tv;
+  $('#live').classList.toggle('off',tv.status!=='ok');
+  $('#liveTxt').textContent=(tv.status==='ok'?'行情链路已取得':'行情链路待复核')+' · '+(tv.ok_count||0)+'个符号（不代表宏观全部在线）';
+ }catch(e){
+  if(seq!==REQUEST_SEQ)return;
+  $('#live').classList.add('off');
+  $('#liveTxt').textContent='链路异常';
+  $('#err').style.display='block';
+  $('#err').textContent=LAST
+   ? '获取失败：'+e.message+'；页面保留上次成功数据（'+($('#ts').textContent||'时间未知')+'）。'
+   : '暂时拿不到实时数据：'+e.message+'。请检查网络后点右上角「立即刷新」重试。';
+ }finally{
+  if(seq===REQUEST_SEQ)INFLIGHT=false;
+ }
+}
 function updateAutoBtn(){const b=$('#autoBtn');b.textContent=AUTO?`自动刷新 ${String(COUNTDOWN).padStart(2,'0')}s`:'自动刷新已关';}
 function resetCountdown(){COUNTDOWN=REFRESH_SEC;updateAutoBtn();}
 function tick(){if(!AUTO)return;COUNTDOWN--;if(COUNTDOWN<=0){COUNTDOWN=REFRESH_SEC;load();}updateAutoBtn();}
 function schedule(){clearInterval(TIMER);if(AUTO)TIMER=setInterval(tick,1000);}
 $('#rBtn').onclick=()=>{load(true);resetCountdown();};
 $('#autoBtn').onclick=e=>{AUTO=!AUTO;e.target.classList.toggle('on',AUTO);if(AUTO)resetCountdown();else updateAutoBtn();schedule();};
-$('#macroBtn').onclick=async e=>{e.target.disabled=true;e.target.textContent='已请求后台刷新';try{const r=await fetch('/api/refresh',{method:'POST'});const j=await r.json();e.target.textContent=j.msg||'刷新已请求';}catch{e.target.textContent='刷新请求失败';}setTimeout(()=>{e.target.disabled=false;e.target.textContent='刷新宏观源';load();},3000);};
+$('#macroBtn').onclick=async e=>{e.target.disabled=true;e.target.textContent='已请求后台刷新';try{const r=await fetch(withCode('/api/refresh'),{method:'POST'});const j=await r.json();e.target.textContent=j.msg||'刷新已请求';}catch{e.target.textContent='刷新请求失败';}setTimeout(()=>{e.target.disabled=false;e.target.textContent='刷新宏观源';load();},3000);};
+/* 切到后台标签页时暂停轮询，回到前台续上并重置倒计时 */
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){clearInterval(TIMER);TIMER=null;}
+ else if(AUTO){resetCountdown();schedule();}
+});
 load();schedule();updateAutoBtn();
