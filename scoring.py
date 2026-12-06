@@ -641,12 +641,6 @@ def build_all(raw):
     hist_cftc_src = _hist_src("cftc_net", 8, "CFTC 官方周度持仓报告（Legacy 仅期货088691）",
         "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
         "官方周报净多，按官方发布日历时刻判定该日17点前已发布的最近一期")
-    hist_brent_src = _hist_src("brent", 10, "U.S. EIA · Europe Brent Spot Price FOB（官方XLSX核录）",
-        "https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls",
-        "EIA官方Brent现货日度；未发布日保持缺失")
-    hist_wti_src = _hist_src("wti", 10, "U.S. EIA · WTI Spot Price FOB（官方XLSX核录）",
-        "https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls",
-        "EIA官方WTI现货日度；未发布日保持缺失、不用期货冒充")
     hist_dxy_src = _hist_src("dxy", 20, "Investing.com US Dollar Index Futures(DX·ICE)源页核录 + 东财即期 + TradingView 兜底",
         "https://www.investing.com/currencies/us-dollar-index-historical-data",
         "美元指数期货连续、非即期DXY基准；即期口径另由东财100.UDI补齐，东财断连时由 TradingView TVC:DXY 即期指数兜底")
@@ -662,10 +656,10 @@ def build_all(raw):
         "15:00伦敦PM定盘价，官方基准价；非纽约17点收盘、非现货连续报价，与现货/期货分列")
     hist_wti_fut_src = _hist_src("wti_fut", 20, "Investing.com WTI Crude Oil Futures(CL·CME)源页核录 + Trading Economics CL1:COM 补新日期",
         "https://www.investing.com/commodities/crude-oil-historical-data",
-        "WTI期货连续、与EIA现货分列，口径不混；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录差≤0.31%）")
+        "WTI期货连续合约；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录差≤0.31%）；EIA官方日度现货列已按需求删除，本列仅为期货口径")
     hist_brent_fut_src = _hist_src("brent_fut", 20, "Investing.com Brent Oil Futures(LCO·ICE)源页核录 + Trading Economics CO1:COM 补新日期",
         "https://www.investing.com/commodities/brent-oil-historical-data",
-        "Brent期货连续、与EIA现货分列，口径不混；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录完全一致）")
+        "Brent期货连续合约；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录完全一致）；EIA官方日度现货列已按需求删除，本列仅为期货口径")
     te_src = _hist_src("wti_fut", 5, "Trading Economics 图表数据（charts-api.tradingeconomics.com/markets）",
         "https://zh.tradingeconomics.com/commodity/crude-oil",
         "日线带真实日期、覆盖约1年：CL1:COM(WTI期货)/CO1:COM(Brent期货)/DXY:CUR(即期指数)；只写期货与即期指数列，不写EIA现货列")
@@ -682,8 +676,7 @@ def build_all(raw):
              **{"src_"+k:v for k,v in (raw.get("extra") or {}).items() if isinstance(v,dict)},
              src_history_gold=hist_src,src_pboc_gold=pboc_src,
              src_history_comex=hist_comex_src,src_history_wgc=hist_wgc_src,src_history_spdr=hist_spdr_src,
-             src_history_cftc=hist_cftc_src,src_history_brent=hist_brent_src,
-             src_history_wti=hist_wti_src,src_history_dxy=hist_dxy_src,
+             src_history_cftc=hist_cftc_src,src_history_dxy=hist_dxy_src,
              src_history_wti_fut=hist_wti_fut_src,src_history_brent_fut=hist_brent_fut_src,
              src_history_tv=tv_src,src_history_te=te_src),
             "retired":raw.get("retired",[]),"views":views,

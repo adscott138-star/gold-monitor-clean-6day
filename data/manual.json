@@ -173,7 +173,7 @@
       "note": "WTI 101.25；油价是当前黄金的反向开关",
       "verification_status": "legacy_unverified",
       "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
-      "admission_reason": "旧值(115.17,10-26)过时；原油已改用EIA一手WTI序列，布伦特为非必需交叉项，缺可信当日结算值保持未知"
+      "admission_reason": "旧值(115.17,10-26)过时；六天表EIA官方日度现货列已按需求删除，布伦特为非必需交叉项，缺可信当日结算值保持未知"
     },
     "core_pce_aug": {
       "label": "核心 PCE 同比（8月）",

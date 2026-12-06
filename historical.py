@@ -51,9 +51,8 @@ BASIS = {
     "comex": "Investing Gold Futures 同日期历史 Price/Close；合约/换月及结算口径以源页为准，非纽约17点同步报价",
     "dxy": "Investing US Dollar Index Futures(DX·ICE)期货连续同日期收盘；非ICE官方即期DXY基准；期货口径，日界未核验；滚动窗口新日期由东财100.UDI即期补齐，东财断连时由 TradingView TVC:DXY 即期指数兜底（同为即期口径、非ICE结算、非期货），再退至 Trading Economics DXY:CUR（同日与东财差≤0.11%）",
     "wgc_gold": "WGC 官方日度 LBMA PM 定盘价（15:00伦敦）；官方基准价，非纽约17点收盘、非现货连续报价，与现货/期货分列",
-    "wti_fut": "Investing WTI Crude Oil Futures(CL·CME)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验；滚动窗口新日期由 Trading Economics CL1:COM 期货日线补齐（同日与核录差≤0.31%）",
-    "brent_fut": "Investing Brent Oil Futures(LCO·ICE)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验；滚动窗口新日期由 Trading Economics CO1:COM 期货日线补齐（同日与核录完全一致）",
-    "wti": "EIA官方Cushing WTI现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
+    "wti_fut": "Investing WTI Crude Oil Futures(CL·CME)期货连续同日期收盘；期货口径，日界未核验；滚动窗口新日期由 Trading Economics CL1:COM 期货日线补齐（同日与核录差≤0.31%）",
+    "brent_fut": "Investing Brent Oil Futures(LCO·ICE)期货连续同日期收盘；期货口径，日界未核验；滚动窗口新日期由 Trading Economics CO1:COM 期货日线补齐（同日与核录完全一致）",
     "us10y": "U.S. Treasury 官方日度名义曲线 10 Yr（约纽约15:30 indicative bid，非黄金17点收盘）；官方 CSV 于 2026-12-06 实测恢复 200（此前整体 404）；官方尚未发布的最新交易日由东财 171.US10Y 兜底、东财断连时再退至 TradingView TVC:US10Y",
     "tips10": "U.S. Treasury 官方日度实际收益率曲线 10 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.UI10Y 兜底（10年期通胀国债实际收益率，同日差≤0.06pp）；TradingView 无此序列，缺则保持缺失",
     "bei10": "同日期名义10Y减实际10Y；不能混合不同日期；输入可来自 Treasury 官方曲线、东财券商同日收盘或核录",
@@ -61,7 +60,6 @@ BASIS = {
     "us30y": "U.S. Treasury 官方日度名义曲线 30 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.US30Y 兜底、东财断连时再退至 TradingView TVC:US30Y",
     "cftc_net": "CFTC官方周报净多（Legacy仅期货088691）；按官方发布日历时刻判定该日17点前已发布的最近一期，周度非每日持仓",
     "spdr": "SPDR官方档案逐日吨数（Tonnes of Gold 列，动态抓取；官方T+1未发布的最新一日由1trader聚合补入并标注）；档案无逐条上线时刻，仅作日度持仓对照，不当作严格时点回测；完整历史再分发须权利方许可",
-    "brent": "EIA官方Europe Brent现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
     "wti_fut_broker": "新浪财经 CL 日线（WTI期货）交叉核对，期货口径、不冒充现货",
     "brent_fut_broker": "新浪财经 OIL 日线（Brent期货）交叉核对，期货口径、不冒充现货",
     "score": "未记录当日模型/输入/评分快照，不事后回算",
@@ -78,8 +76,6 @@ ROW_DEFS = [
     ("dxy", "美元指数 DXY（DX核录/东财/TV）", 2, ""),
     ("spdr", "SPDR GLD 每日持仓（官方档案日度）", 2, "吨"),
     ("cftc_net", "CFTC 净多头（已发布周度值）", 0, "手"),
-    ("wti", "WTI 原油现货（EIA 官方日度）", 2, "美元/桶"),
-    ("brent", "Brent 原油现货（EIA 官方日度）", 2, "美元/桶"),
     ("wti_fut", "WTI 原油期货（Investing CL）", 2, "美元/桶"),
     ("brent_fut", "Brent 原油期货（Investing LCO）", 2, "美元/桶"),
     ("score", "历史综合评分（未记录，不回算）", 0, "/100"),
@@ -690,49 +686,6 @@ def _merge_broker_hist(history):
     return history
 
 
-def _merge_eia_spot(history):
-    """并入 EIA 官方原油现货日度（WTI + Brent）到六天表 wti/brent 列。
-
-    EIA 现货 XLSX 动态抓取、未发布日保持缺失；只补核录未覆盖的新日期，
-    同日若已有核录值则保留核录，不用期货/盘中价冒充现货，不写脏值。
-    """
-    history = dict(history)
-    history["records"] = {k: list(v) for k, v in (history.get("records") or {}).items() if isinstance(v, list)}
-    history["sources"] = dict(history.get("sources") or {})
-    mapping = {
-        "wti": ("eia_wti", "EIA官方Cushing WTI现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充"),
-        "brent": ("eia_brent", "EIA官方Europe Brent现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充"),
-    }
-    import sources as _sources
-    added = {}
-    states = {}
-    for key, (ck, basis) in mapping.items():
-        try:
-            data = _sources._cache_get(ck) or {}
-        except Exception:
-            data = {}
-        if not isinstance(data, dict) or data.get("status") != "ok":
-            states[ck] = {"status": str(data.get("status", "missing"))}
-            continue
-        existing = history["records"].setdefault(key, [])
-        covered = {_date(r.get("date")) for r in existing if _date(r.get("date"))}
-        before = len(existing)
-        for p in data.get("history", []):
-            day, val = _date(p.get("date")), _number(p.get("value"))
-            if day is None or val is None or day in covered:
-                continue
-            day_iso = day.isoformat()
-            existing.append({"date": day_iso, "asof": day_iso, "value": val, "status": "ok", "completed": True,
-                             "source": data.get("source"), "url": data.get("url"),
-                             "close_basis": basis})
-            covered.add(day)
-        added[key] = len(existing) - before
-        states[ck] = {"status": "ok", "asof": data.get("asof"), "url": data.get("url"),
-                      "next_release": data.get("next_release")}
-    history["sources"].update({"eia_spot": {"status": "ok", "added": added, "states": states,
-                                            "note": "EIA官方WTI/Brent现货日度并入对照表；未发布日保持缺失，不冒充期货"}})
-    return history
-
 
 def _fetch_remote():
     current = _now()
@@ -778,7 +731,6 @@ def _fetch_remote():
     history = _merge_broker_hist(history)
     history = _merge_tv_hist(history)
     history = _merge_te_hist(history)
-    history = _merge_eia_spot(history)
     # A successfully parsed page provides actual dates within its displayed
     # date range, not an invented exchange-wide holiday calendar.
     gold = [r["date"] for r in history["records"].get("gold", []) if r.get("status") == "ok"]
@@ -916,14 +868,7 @@ def _daily_cell(key, day, lookup, history):
     if rec is None:
         failed = src.get("status") == "failed"
         reason = src.get("reason") if failed else "当日历史缺失；不前值填充、不使用实时快照"
-        if not failed and key in ("wti", "brent"):
-            eia = ((history.get("sources") or {}).get("eia_spot") or {}).get("states") or {}
-            nxt = (eia.get("eia_wti" if key == "wti" else "eia_brent") or {}).get("next_release")
-            reason = ("EIA 官方日度现货 FOB 尚未发布该日（序列按周更新%s）；"
-                      "Trading Economics 与 TradingView 均只有期货（CL1:COM/CO1:COM、NYMEX:CL1!/ICEEUR:BRN1!），"
-                      "无 EIA 现货口径，按纪律不用期货或盘中价冒充"
-                      % ("，官方下次发布 " + nxt if nxt else ""))
-        elif not failed and key in ("tips10", "bei10"):
+        if not failed and key in ("tips10", "bei10"):
             reason = ("该日实际收益率未取得（Treasury 官方 CSV 已 404、东财该日断连）；"
                       "TradingView 无 10 年期 TIPS 实际收益率序列，不用名义收益率反推")
         return None, _metadata(key, day, history, status="failed" if failed else "missing",
@@ -1043,8 +988,8 @@ def build_compare(raw, now=None):
             row["metadata"]["bei10"] = _metadata("bei10", day, history, status="closed" if closed else "missing",
                                                    reason="美债休市，不计算BEI" if closed else "缺同日名义/实际10Y输入；禁止用前日TIPS或单独BEI补齐")
         row["cftc_net"], row["metadata"]["cftc_net"] = _cftc_cell(day, raw, history)
-        # SPDR/Brent/WTI现货 与 WTI/Brent期货 已有可核录的日度历史证据，走与现货金相同的同单元格准入。
-        for key in ("spdr", "brent", "wti", "wti_fut", "brent_fut"):
+        # SPDR 与 WTI/Brent期货 已有可核录的日度历史证据，走与现货金相同的同单元格准入。
+        for key in ("spdr", "wti_fut", "brent_fut"):
             row[key], row["metadata"][key] = _daily_cell(key, day, lookup.get(key, {}), history)
         # 历史综合评分没有当日模型/输入快照，按设计不回算。
         row["score"] = None
@@ -1084,7 +1029,7 @@ def build_compare(raw, now=None):
              "color_basis": "numeric_change", "close_basis": BASIS[k]}
             for k, label, dp, unit in ROW_DEFS]
     note = ("严格按纽约17点筛选已完成日期，不含盘中或旧版快照。" + calendar["reason"] +
-            "；11/11仅美债休市，黄金日期保留。Treasury约15:30曲线与黄金源页日收不同步；缺值不补。美元指数用Investing DX期货核录＋东财即期DXY补齐(非ICE官方基准)；黄金另列WGC官方LBMA PM定盘价(15:00伦敦口径、非17点收盘)作官方基准对照；原油现货取EIA官方、未发布日缺值，WTI/Brent期货另以Investing核录单列，现货与期货口径不混；历史评分不回算；涨红跌绿仅表示数值变化。")
+            "；11/11仅美债休市，黄金日期保留。Treasury约15:30曲线与黄金源页日收不同步；缺值不补。美元指数用Investing DX期货核录＋东财即期DXY补齐(非ICE官方基准)；黄金另列WGC官方LBMA PM定盘价(15:00伦敦口径、非17点收盘)作官方基准对照；原油仅列WTI/Brent期货(Investing核录＋comexlive/Trading Economics补齐)，原EIA官方日度现货列已按需求删除、不再单列现货；历史评分不回算；涨红跌绿仅表示数值变化。")
     return {"schema": SCHEMA, "rows": rows, "baselines": baselines, "dates": dates,
             "policy": policy, "quality": quality, "sources": history.get("sources", {}),
             "note": note, "compare_note": note, "asof": dates[-1] if dates else None}
