@@ -1,0 +1,357 @@
+{
+  "_doc": "B 类数据源：官方一手页面的人工核验快照。LBMA/CME/上金所/SPDR/央行数据直连均被拦截或站点不可达，无法自动刷新，故由 WebFetch/WebSearch 核录官方页面后写入，并强制标注核验时间与方法。直连失败源见 sources.py:RETIRED_SOURCES，不参与计算。",
+  "verified_at": "2026-11-20T08:35:00Z",
+  "verified_by": "WebFetch/WebSearch核录央行10月黄金储备（央广网/百家号/生意社多源交叉）+ 静态快照",
+  "items": {
+    "lbma_am": {
+      "label": "LBMA 黄金上午定盘价",
+      "value": 4015.65,
+      "unit": "美元/盎司",
+      "asof": "2026-10-26",
+      "source": "LBMA 官方定价页 (ICE Benchmark Administration)",
+      "url": "https://www.lbma.org.uk/prices-and-data/precious-metal-prices",
+      "method": "WebFetch 官方页面核录",
+      "note": "历史表格已迁至 MyLBMA Portal 需授权，仅最新定盘价可公开核录",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "lbma_pm_prev_close": {
+      "label": "伦敦现货金 10/26 收盘",
+      "value": 4016.97,
+      "unit": "美元/盎司",
+      "asof": "2026-10-26",
+      "chg_pct": 0.48,
+      "source": "LBMA / 专业财经终端",
+      "method": "人工核录",
+      "note": "10/27 亚洲早盘 4,005–4,015 区间",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "recent_low": {
+      "label": "近期盘中低点",
+      "value": 3975.0,
+      "unit": "美元/盎司",
+      "asof": "2026-10-23",
+      "source": "专业财经终端",
+      "method": "人工核录",
+      "note": "近三个多月新低；10/26 早盘一度下探 3,977.80",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "旧值(3975,10-23)已明显过时；现价已跌破。可从核录日线补真实低点，无需人工快照，暂按日线序列支撑位口径处理"
+    },
+    "comex_settle": {
+      "label": "COMEX 12月期金结算价",
+      "value": 4038.4,
+      "unit": "美元/盎司",
+      "asof": "2026-10-26",
+      "chg_pct": 0.8,
+      "source": "CME / 专业财经终端",
+      "method": "人工核录",
+      "note": "期货对现货小幅升水",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "spdr_holding": {
+      "label": "SPDR Gold Trust 持仓",
+      "value": 1045.64,
+      "unit": "吨",
+      "asof": "2026-10-24",
+      "prev": {
+        "2026-10-21": 1057.62,
+        "2026-10-16": 1059.04
+      },
+      "change": -13.4,
+      "source": "SPDR Gold Shares 官方披露",
+      "url": "https://www.spdrgoldshares.com/",
+      "method": "人工核录（官方 CSV 端点已失效，返回 PDF）",
+      "note": "10 月由增转减，与 9 月纪录级流入背离",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "global_etf_holding": {
+      "label": "全球黄金 ETF 持仓",
+      "value": 4256,
+      "unit": "吨",
+      "asof": "2026-09-30",
+      "change": 67,
+      "source": "世界黄金协会 (World Gold Council)",
+      "url": "https://www.gold.org/",
+      "method": "人工核录",
+      "note": "历史新高；9 月净流入约 100 亿美元，Q3 +211 吨 / 310 亿美元均为季度纪录",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "pboc_gold_reserve": {
+      "label": "中国央行黄金储备",
+      "value": 7830,
+      "unit": "万盎司",
+      "value_tonnes": 2435.4,
+      "asof": "2026-10-31",
+      "monthly_add_tonnes": 25.82,
+      "streak_months": 24,
+      "q3_tonnes": 63,
+      "ytd_tonnes": 103,
+      "source": "中国人民银行 / 国家外汇管理局（官方储备资产数据 2026-11-07 发布）",
+      "url": "https://www.cnr.cn/jingji/ycbd/20261107/t20261107_527865348.shtml",
+      "method": "大平台核录（央广网转引央行/外汇局官方发布；百家号/生意社多源交叉一致）",
+      "note": "截至2026年10月末黄金储备7830万盎司(约2435.4吨)，环比增83万盎司(约25.82吨)，为连续第24个月增持；本轮增持始于2024年11月。Q3全球央行净增321吨(WGC)。",
+      "verification_status": "verified",
+      "admission_note": "已按一手官方发布+大平台多源交叉核录，带原文URL与核验时间，准入为当前值",
+      "monthly_add_wan_oz": 83,
+      "verified_at": "2026-11-20T01:15:00+08:00",
+      "evidence": {
+        "primary": "中国人民银行/国家外汇管理局 2026-11-07 官方储备资产数据",
+        "cross_check": [
+          "央广网 2026-11-07",
+          "百家号 2026-11-08",
+          "生意社 2026-11-12",
+          "东方财富 2026-11-19"
+        ],
+        "key_numbers": "7830万盎司、环比+83万盎司、连续24个月"
+      }
+    },
+    "gold_share_of_reserves": {
+      "label": "黄金占中国官方总储备比重",
+      "value": 8.5,
+      "unit": "%",
+      "benchmark": 27,
+      "asof": "2026-09-30",
+      "source": "世界黄金协会 / 外汇局数据测算",
+      "method": "人工核录",
+      "note": "全球央行平均约 27%，中国仍有显著补库空间",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "黄金占储备比重需同日总储备与金价测算，口径易混；无可核验权威披露值，保持未知不估算"
+    },
+    "fedwatch_dec_hike": {
+      "label": "12月加息25bp概率（CME FedWatch，财联社核录）",
+      "value": 92.7,
+      "unit": "%",
+      "asof": "2026-11-19",
+      "meeting_end": "2026-12-09",
+      "source": "财联社（转引CME FedWatch）",
+      "url": "https://www.cls.cn/detail/2538427",
+      "method": "WebFetch核验财联社公开快讯原文；CME官网403且明确禁止自动抓取，故经持牌财经媒体转载核录",
+      "note": "财联社11/19 06:15：12月加息25bp概率92.7%、加息50bp 7.3%；明年1月累计加息25bp 26.7%/50bp 68.1%/75bp 5.2%。会议日12/09与官方日历一致。",
+      "verification_status": "verified",
+      "verified_at": "2026-11-19T17:30:00+08:00",
+      "evidence": "【美联储12月加息25个基点的概率为92.7%】财联社11月19日电，据CME\"美联储观察\"：美联储12月加息25个基点的概率为92.7%，加息50个基点的概率为7.3%。"
+    },
+    "fedwatch_oct_hold": {
+      "label": "10 月按兵不动概率",
+      "value": 90.6,
+      "unit": "%",
+      "asof": "2026-10-27",
+      "source": "CME FedWatch",
+      "method": "人工核录",
+      "note": "10/27–28 FOMC 会议",
+      "verification_status": "legacy_unverified",
+      "admission_note": "10/28会议已结束，仅留审计；不再作为当前概率准入",
+      "admission_reason": "10月FOMC(10/28)已结束，旧概率仅留审计；会议到期自动失效，不复用、保持未知"
+    },
+    "sge_au9999": {
+      "label": "上金所 Au99.99",
+      "value": 862.5,
+      "unit": "元/克",
+      "asof": "2026-10-27",
+      "source": "上海黄金交易所",
+      "url": "https://www.sge.com.cn/",
+      "method": "人工核录（站点直连不可达）",
+      "note": "品牌足金饰品另含工费溢价，非投资标的",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "上金所Au99.99当日结算价无可信可复核值(SGE页面收盘价异常/媒体口径不一)；国内升水保持未知，不用盘中报价冒充"
+    },
+    "brent": {
+      "label": "布伦特原油结算价",
+      "value": 115.17,
+      "unit": "美元/桶",
+      "asof": "2026-10-26",
+      "chg_pct": -1.4,
+      "source": "ICE / 专业财经终端",
+      "method": "人工核录",
+      "note": "WTI 101.25；油价是当前黄金的反向开关",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "旧值(115.17,10-26)过时；原油已改用EIA一手WTI序列，布伦特为非必需交叉项，缺可信当日结算值保持未知"
+    },
+    "core_pce_aug": {
+      "label": "核心 PCE 同比（8月）",
+      "value": 3.01,
+      "unit": "%",
+      "asof": "2026-08-31",
+      "source": "BEA / FRED PCEPILFE",
+      "method": "人工核录",
+      "note": "9 月读数将于 10/29 公布，是决定 12 月概率的最后一块拼图",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "旧8月值已被BEA官方9月核心PCE(3.1%)取代；刻意废弃，避免两个口径并存"
+    },
+    "gold_high52_ref": {
+      "label": "现货金 52 周高点",
+      "value": 5602.23,
+      "unit": "美元/盎司",
+      "asof": "2026-10-27",
+      "source": "TradingView 官方计算（price_52_week_high）",
+      "method": "接口核录，作为实时字段偶发缺失时的降级值",
+      "note": "对应 2026 年 1 月历史峰值区间",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "gold_low52_ref": {
+      "label": "现货金 52 周低点",
+      "value": 3907.93,
+      "unit": "美元/盎司",
+      "asof": "2026-10-27",
+      "source": "TradingView 官方计算（price_52_week_low）",
+      "method": "接口核录，作为实时字段偶发缺失时的降级值",
+      "note": "低于 6 月年内低点 3,933，为当前 52 周区间下沿",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算"
+    },
+    "year_low": {
+      "label": "年内低点（6月）",
+      "value": 3933.0,
+      "unit": "美元/盎司",
+      "asof": "2026-06",
+      "source": "专业财经终端",
+      "method": "人工核录",
+      "note": "周线收盘跌破视为中期趋势破坏；注意 TradingView 52 周低点为 3,907.93，低于此值，以实时口径为准",
+      "verification_status": "legacy_unverified",
+      "admission_note": "旧人工核录缺少可重现原文/数值证据，修订版仅留作审计，不进入计算",
+      "admission_reason": "旧值(3933,6月)过时且与TradingView 52周低点口径冲突；以实时52周低点为准，不洗白旧人工值"
+    },
+    "jewelry_price": {
+      "label": "品牌足金饰品价格",
+      "value": null,
+      "unit": "元/克",
+      "source": "品牌金店公开报价",
+      "method": "非投资标的（含工费溢价，口径不统一）",
+      "verification_status": "legacy_unverified",
+      "admission_reason": "足金饰品价含工费、口径不一且非投资标的；不作为黄金定价依据，保持未知"
+    }
+  },
+  "views": [
+    {
+      "org": "高盛 (Goldman Sachs)",
+      "stance": "中长期看多·短期谨慎",
+      "view": "央行持续购金推动下金价到2027年底或升至4650美元/盎司；若美联储转向降息，2028年底有望达5600美元。本月已两度下调，近期偏谨慎",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2536019",
+      "date": "2026-11-17",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "瑞银财富管理 (UBS)",
+      "stance": "看多",
+      "view": "预计金价2027年底达5000美元/盎司、银价65美元；美国债务膨胀与'贬值交易'逻辑支撑中长期配置价值",
+      "source": "财联社",
+      "url": "https://api3.cls.cn/b/2537980",
+      "date": "2026-11-18",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "花旗 (Citi)",
+      "stance": "中性偏多",
+      "view": "黄金未来0-3个月目标价4500美元/盎司、6-12个月目标价5000美元/盎司；假设地缘局势缓和、美联储转鸽，短期仍有下探风险",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2525469",
+      "date": "2026-11-04",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "摩根士丹利 (Morgan Stanley)",
+      "stance": "看多",
+      "view": "预计2027年金价或达5000美元/盎司以上；在《2027年全球策略展望》中将黄金列为最看好的大宗商品，央行购金与避险需求构成支撑",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2461133",
+      "date": "2026-08-21",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "加拿大蒙特利尔银行 (BMO)",
+      "stance": "偏空·下调",
+      "view": "三季度展望将2026下半年黄金均价预期下调5%至4625美元/盎司；美国货币政策与加息预期是金银价格最大且最紧迫的威胁",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2407765",
+      "date": "2026-06-24",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "渣打银行 (Standard Chartered)",
+      "stance": "看多",
+      "view": "超配黄金，3个月/12个月目标价上调至5250/5350美元；此前将2026年黄金均价预测从3875上调至4488美元/盎司，央行购金与投资 inflow 构筑底部",
+      "source": "东方财富(转财联社)",
+      "url": "https://qhweb.eastmoney.com/news/202510133532512656.html",
+      "date": "2025-10-13",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "荷兰国际集团 (ING)",
+      "stance": "看多",
+      "view": "预计全球局势将给能源与大宗商品带来压力，但黄金前景依旧光明；避险与央行购金构成中长期支撑",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/1887657",
+      "date": "2024-12-12",
+      "verification_status": "verified",
+      "region": "国际"
+    },
+    {
+      "org": "中信建投",
+      "stance": "谨慎看多",
+      "view": "发布黄金2027年投资展望：2026年压制金价核心矛盾是实际利率上行，2027年进一步上行空间有限且加息预期已充分定价，叠加全球央行持续购金在回调阶段构筑底部支撑，预期2027年金价有望震荡上行",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2534563",
+      "date": "2026-11-14",
+      "verification_status": "verified",
+      "region": "国内"
+    },
+    {
+      "org": "中信证券",
+      "stance": "看多",
+      "view": "研报认为黄金仍处大牛市，美国财政赤字扩张、逆全球化地缘裂痕、全球央行购金托底；4000美元/盎司附近大概率是本轮底部区域，预计年内金价回到上行通道",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2445857",
+      "date": "2026-08-05",
+      "verification_status": "verified",
+      "region": "国内"
+    },
+    {
+      "org": "国泰海通",
+      "stance": "看多",
+      "view": "维持对黄金的战术性超配观点：全球流动性改善与避险情绪上升支持金价，美联储降息、地缘政治叠加中国央行持续购金形成有力支撑，积极看好短期表现与长期配置价值",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2176116",
+      "date": "2025-10-21",
+      "verification_status": "verified",
+      "region": "国内"
+    },
+    {
+      "org": "世界黄金协会 (WGC)",
+      "stance": "看多",
+      "view": "报告预计美债收益率下行、地缘政治风险高企及避险需求显著增强将为黄金提供强劲顺风，2026年金价有望再上涨15%至30%",
+      "source": "财联社",
+      "url": "https://www.cls.cn/detail/2220295",
+      "date": "2025-12-05",
+      "verification_status": "verified",
+      "region": "国内"
+    },
+    {
+      "org": "广发期货",
+      "stance": "看多·高波动",
+      "view": "贵金属研究员叶倩宁：综合多家投行预测2026-2027年贵金属目标价进一步上调，宏观宽松、供需紧平衡与地缘结构性因素支撑下仍具配置价值与溢价空间，价格中枢上抬、高波动成常态",
+      "source": "东方财富",
+      "url": "https://finance.eastmoney.com/a/202601183622600031.html",
+      "date": "2026-01-18",
+      "verification_status": "verified",
+      "region": "国内"
+    }
+  ],
+  "_views_disclaimer": "机构观点为允许域名(11家财经媒体)带原文URL、发布日期、逐条WebFetch核验的公开研判，含华尔街投行与国内主要券商；仅为信息摘要、非投资建议；观点分歧如实呈现，不按媒体名洗白旧值。旧无出处(legacy_unverified)观点已退出；自动技术评级已拆分为独立的技术综合评级板块、不计入机构原文。"
+}

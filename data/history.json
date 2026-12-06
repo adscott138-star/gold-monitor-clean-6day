@@ -1,0 +1,4 @@
+{
+  "schema": "gold_daily_history_v1",
+  "note": "旧报告基线已退出。最近6日由historical模块按源页核录及官方历史生成，不含实时列。"
+}

@@ -1,0 +1,116 @@
+{
+  "schema": "static-snapshot-v1",
+  "note": "静态抓取快照：应用运行时不实时外链，仅读取本文件固化的已核验值。由维护者用浏览器/网页抓取工具定期更新，更新时写入观察日、来源URL与核验时间。",
+  "updated_at": "2026-11-21T08:30:00+08:00",
+  "items": {
+    "term_premium": {
+      "label": "10年期美债期限溢价（纽约联储ACM模型）与风险中性利率",
+      "model": "ACM (Adrian-Crump-Moench)，纽约联储期限结构模型",
+      "value": 0.8,
+      "prev": 0.46,
+      "unit": "%",
+      "asof": "2026-07-31",
+      "risk_neutral_rate": 4.0,
+      "risk_neutral_prev": 3.43,
+      "source": "华福证券《宏观专题：美债利率在定价什么？》（陈兴/陈琦，2026-08-25），经新浪财经研报库公开披露；引用纽约联储ACM模型拆解",
+      "url": "https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/841030162637/index.phtml",
+      "tier": "A-一手模型经持牌券商研报+允许域名公开披露",
+      "scrape_mode": "static_snapshot",
+      "verification_method": "维护者用网页抓取工具打开新浪财经研报库原文，逐字核对『10年期美债期限溢价由0.46%快速上行至0.8%』『风险中性利率自3.43%上行至4.0%』后固化；ACM为模型估算、非可直接观测数据，故只作慢变量参考、不参与评分。",
+      "note": "期限溢价无法直接观测，由ACM模型估算；这是一份带明确观察期(2026-07)的研报快照，不是实时序列。2026上半年长端上行先由加息预期(风险中性利率3.43%→4.0%)主导、7月后转为期限溢价(0.46%→0.8%)驱动，指向财政供给/久期风险补偿而非通胀失控——对黄金属抗主权信用风险的中长期支撑，不证明单次日内方向。观察期较当前交易日的自然滞后按截止日标注，超窗口不强行外推。"
+    },
+    "hy_oas": {
+      "label": "ICE BofA 美国高收益债指数期权调整利差",
+      "series_id": "BAMLH0A0HYM2",
+      "value": 3.43,
+      "unit": "%",
+      "asof": "2026-11-17",
+      "source": "ICE Data Indices / FRED（St. Louis Fed）（静态快照抓取）",
+      "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+      "tier": "A-指数编制方一手（经FRED发布）",
+      "scrape_mode": "static_snapshot",
+      "verification_method": "维护者用网页抓取工具读取 FRED 序列页，取最新一条 observation 固化；应用运行时不连 FRED。",
+      "license_note": "ICE Data Indices 声明该指数数据仅限内部使用、禁止任何形式再分发。本快照仅供内部研究摘要，只固化单一最新数值与出处，不托管历史序列、不对外再分发。",
+      "recent": [
+        {
+          "date": "2026-11-17",
+          "value": 3.43
+        },
+        {
+          "date": "2026-11-16",
+          "value": 3.34
+        },
+        {
+          "date": "2026-11-13",
+          "value": 3.23
+        },
+        {
+          "date": "2026-11-12",
+          "value": 3.2
+        },
+        {
+          "date": "2026-11-11",
+          "value": 3.3
+        }
+      ]
+    },
+    "pce_surprise": {
+      "label": "PCE 同比实际值减同口径事前共识（通胀意外）",
+      "value": 0.0,
+      "unit": "百分点",
+      "asof": "2026-09-30",
+      "release_date": "2026-10-29",
+      "actual_yoy": 3.6,
+      "core_actual_yoy": 3.1,
+      "consensus_yoy": 3.6,
+      "source": "BEA 2026/10/29 发布 9 月 PCE；媒体披露整体 3.6%、核心 3.1%，两项均与市场预期一致（搜狐/百家号转引 BEA）",
+      "url": "https://www.bea.gov/data/personal-consumption-expenditures-price-index",
+      "tier": "A-官方发布（BEA）+ 媒体核录共识",
+      "scrape_mode": "static_snapshot",
+      "verification_method": "维护者用网页抓取工具读取 BEA 发布公告与权威媒体对共识的披露，确认实际值与预期一致，surprise=0.0pp 后固化；应用运行时不连外网。",
+      "note": "9 月整体 PCE 同比 3.6%、核心 PCE 同比 3.1%，媒体明确『两项均与市场预期一致』，故 surprise=0.0pp。只固化单一已核验意外值；PCE 水平 3.6%>3.2% 不构成超预期，R5 需 surprise≥0.1pp 且实际利率上行才触发。"
+    },
+    "fred_static": {
+      "label": "FRED 断连序列静态核录（一手源经FRED页面披露）",
+      "scrape_mode": "static_snapshot",
+      "verification_method": "维护者用网页抓取工具读取 FRED 序列页最新 observation 固化；应用出口 FRED 直连不可达，运行时只读本快照、不外链。",
+      "note": "仅固化单一最新已核验值与观察期、来源URL；不托管历史序列。每项均由一手发布机构(BLS/美联储H.10/OMB)经FRED披露。",
+      "series": {
+        "payems": {
+          "label": "非农就业总人数(季调)",
+          "series_id": "PAYEMS",
+          "value": 159293,
+          "unit": "千人",
+          "asof": "2026-10",
+          "source": "美国劳工统计局 BLS · Current Employment Statistics（经FRED发布）",
+          "url": "https://fred.stlouisfed.org/series/PAYEMS",
+          "tier": "A-一手官方",
+          "updated_at": "2026-11-06"
+        },
+        "dxy_broad": {
+          "label": "名义广义美元指数(2006年1月=100)",
+          "series_id": "DTWEXBGS",
+          "value": 122.6503,
+          "unit": "指数",
+          "asof": "2026-11-13",
+          "source": "美联储理事会 H.10 外汇汇率（经FRED发布）",
+          "url": "https://fred.stlouisfed.org/series/DTWEXBGS",
+          "tier": "A-一手官方",
+          "updated_at": "2026-11-16"
+        },
+        "debt_gdp": {
+          "label": "联邦债务占GDP比重(季调)",
+          "series_id": "GFDEGDQ188S",
+          "value": 121.18773,
+          "unit": "%GDP",
+          "asof": "2026-06-30",
+          "source": "美国行政管理和预算局 OMB + 圣路易斯联储（经FRED发布）",
+          "url": "https://fred.stlouisfed.org/series/GFDEGDQ188S",
+          "tier": "A-一手官方",
+          "updated_at": "2026-10-28",
+          "asof_label": "2026-Q2"
+        }
+      }
+    }
+  }
+}

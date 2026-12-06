@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄金实时监控与反转预警系统</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>黄金实时监控与反转预警系统
+        <small>修订版 · 官方源优先 / 专业平台分级 / 三值预警</small>
+      </span>
+    </div>
+    <div class="live" id="live"><i></i><span id="liveTxt">链路连接中</span></div>
+    <div class="spacer"></div>
+    <span class="muted mono" style="font-size:11px" id="ts">--</span>
+    <button class="tbtn on" id="autoBtn">自动刷新 30s</button>
+    <button class="tbtn" id="macroBtn">刷新宏观源</button>
+    <button class="tbtn" id="rBtn">立即刷新</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="err" class="err" style="display:none"></div>
+  <div id="app"><div class="loading">正在载入实时数据…</div></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

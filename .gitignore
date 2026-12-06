@@ -1,0 +1,39 @@
+# Python 运行时产物
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# 测试 / 检查缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 运行时抓取缓存（可选提交）
+# cache/ 是各数据源的抓取结果，删掉后程序仍可运行，但首次启动会重新联网抓取、首屏较慢。
+# 想让仓库"开箱即跑"可保留 cache；想保持仓库干净可删除下面这行让它被忽略。
+# cache/
+
+# 临时文件
+*.tmp
+*.log
