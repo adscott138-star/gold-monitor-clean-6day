@@ -59,6 +59,12 @@ SPECS = {
         "basis": ("Trading Economics CO1:COM Brent 期货连续日线收盘；期货口径，"
                   "仅写 brent_fut 列，**不进 EIA 现货列**"),
     },
+    "silver": {
+        "symbol": "XAGUSD:CUR", "label": "现货白银 XAG/USD（Trading Economics XAGUSD:CUR）",
+        "unit": "美元/盎司", "kind": "spot", "tol_pct": 0.8,
+        "basis": ("Trading Economics XAGUSD:CUR 现货白银日线收盘；现货口径，"
+                  "只作为金银比的分母派生，不单列为六天表一列、不与 COMEX 期银混用"),
+    },
     "dxy": {
         "symbol": "DXY:CUR", "label": "美元指数 DXY（Trading Economics 即期指数）",
         "unit": "指数点", "kind": "index", "tol_pct": 0.15,
@@ -200,7 +206,8 @@ def build_records(spec, series, existing_map):
             "source": spec["label"],
             "url": "https://tradingeconomics.com/commodity/" + (
                 "crude-oil" if spec["symbol"] == "CL1:COM" else
-                "brent-crude-oil" if spec["symbol"] == "CO1:COM" else "commodities"),
+                "brent-crude-oil" if spec["symbol"] == "CO1:COM" else
+                "silver" if spec["symbol"] == "XAGUSD:CUR" else "commodities"),
             "close_basis": spec["basis"],
             "same_day_check": ({"local": round(exist, 4), "diff": diff} if exist is not None else None),
             "is_new": exist is None,

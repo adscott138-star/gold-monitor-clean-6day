@@ -581,7 +581,11 @@ class TeHistSourceTests(unittest.TestCase):
         self.assertNotIn("brent", te_hist.SPECS)
         self.assertIn("wti", te_hist.NOT_COVERED)
         self.assertIn("brent", te_hist.NOT_COVERED)
-        self.assertEqual(sorted(te_hist.SPECS), ["brent_fut", "dxy", "wti_fut"])
+        # silver 是现货白银（XAGUSD:CUR），只作金银比分母派生、不单列为表内一列，
+        # 与 EIA 的 wti/brent 现货列无关；原油现货仍必须走 NOT_COVERED。
+        self.assertEqual(sorted(te_hist.SPECS), ["brent_fut", "dxy", "silver", "wti_fut"])
+        self.assertEqual(te_hist.SPECS["silver"]["symbol"], "XAGUSD:CUR")
+        self.assertEqual(te_hist.SPECS["silver"]["kind"], "spot")
 
     def test_merge_te_hist_skips_spot_and_deep_history(self):
         """合并：只写期货/指数列；不往核录区间深处插值；只补新日期。"""
@@ -607,6 +611,66 @@ class TeHistSourceTests(unittest.TestCase):
         self.assertEqual([r["date"] for r in out["records"]["dxy"]], ["2026-12-02", "2026-12-04"])
         # 现货列永不被写入
         self.assertEqual(out["records"]["wti"], [])
+
+
+class RatioColumnTests(unittest.TestCase):
+    """六天表金银比/金油比：同日期派生、缺任一侧即缺失、不跨日借用。"""
+
+    @staticmethod
+    def _hist(silver=True, wti=True, silver_date="2026-12-04"):
+        recs = {"gold": [{"date": "2026-12-04", "asof": "2026-12-04", "value": 3794.92,
+                          "status": "ok", "completed": True}]}
+        if silver:
+            recs["silver"] = [{"date": silver_date, "asof": silver_date, "value": 46.2329,
+                               "status": "ok", "completed": True, "source": "TE XAGUSD:CUR",
+                               "url": "https://tradingeconomics.com/commodity/silver"}]
+        if wti:
+            recs["wti_fut"] = [{"date": "2026-12-04", "asof": "2026-12-04", "value": 83.07,
+                                "status": "ok", "completed": True}]
+        return {"records": recs, "sources": {},
+                "calendar": {"status": "verified", "kind": "downloaded_gold_dates",
+                             "dates": ["2026-12-04"], "by_date": {"2026-12-04": "verified"}}}
+
+    def _row(self, **kw):
+        import historical
+        out = historical.build_compare({"history": self._hist(**kw)},
+                                       now="2026-12-05T10:00:00+08:00")
+        return [b for b in out["baselines"] if b["date"] == "2026-12-04"][0]
+
+    def test_ratios_derived_same_day(self):
+        """同日现货金÷现货银、同日现货金÷WTI期货。"""
+        r = self._row()
+        self.assertAlmostEqual(r["gold_silver_ratio"], round(3794.92 / 46.2329, 3), places=3)
+        self.assertAlmostEqual(r["gold_oil_ratio"], round(3794.92 / 83.07, 3), places=3)
+        self.assertEqual(r["metadata"]["gold_silver_ratio"]["status"], "ok")
+        self.assertEqual(r["metadata"]["gold_oil_ratio"]["status"], "ok")
+        # 派生列必须记录两侧输入，便于逐日核验
+        self.assertEqual(len(r["metadata"]["gold_silver_ratio"]["inputs"]), 2)
+
+    def test_silver_missing_blocks_only_silver_ratio(self):
+        """缺现货银只影响金银比，金油比照常。"""
+        r = self._row(silver=False)
+        self.assertIsNone(r["gold_silver_ratio"])
+        self.assertEqual(r["metadata"]["gold_silver_ratio"]["status"], "missing")
+        self.assertAlmostEqual(r["gold_oil_ratio"], round(3794.92 / 83.07, 3), places=3)
+
+    def test_silver_other_day_not_borrowed(self):
+        """白银只有前一日值时不得跨日借用。"""
+        self.assertIsNone(self._row(silver_date="2026-12-03")["gold_silver_ratio"])
+
+    def test_oil_missing_blocks_oil_ratio(self):
+        r = self._row(wti=False)
+        self.assertIsNone(r["gold_oil_ratio"])
+        self.assertEqual(r["metadata"]["gold_oil_ratio"]["status"], "missing")
+
+    def test_rows_include_new_columns_in_order(self):
+        """两列必须出现在原油期货之后、评分之前。"""
+        import historical
+        keys = [k for k, _, _, _ in historical.ROW_DEFS]
+        self.assertIn("gold_silver_ratio", keys)
+        self.assertIn("gold_oil_ratio", keys)
+        self.assertLess(keys.index("brent_fut"), keys.index("gold_silver_ratio"))
+        self.assertLess(keys.index("gold_oil_ratio"), keys.index("score"))
 
 
 class TvHistSourceTests(unittest.TestCase):

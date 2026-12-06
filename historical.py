@@ -60,6 +60,9 @@ BASIS = {
     "us30y": "U.S. Treasury 官方日度名义曲线 30 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.US30Y 兜底、东财断连时再退至 TradingView TVC:US30Y",
     "cftc_net": "CFTC官方周报净多（Legacy仅期货088691）；按官方发布日历时刻判定该日17点前已发布的最近一期，周度非每日持仓",
     "spdr": "SPDR官方档案逐日吨数（Tonnes of Gold 列，动态抓取；官方T+1未发布的最新一日由1trader聚合补入并标注）；档案无逐条上线时刻，仅作日度持仓对照，不当作严格时点回测；完整历史再分发须权利方许可",
+    "silver": "Trading Economics XAGUSD:CUR 现货白银日线收盘；现货口径，仅作金银比分母派生，不单列为表内一列",
+    "gold_silver_ratio": "同日期现货金(XAU/USD)÷现货银(XAG/USD)，两侧均为现货口径；不跨日拼接，缺任一侧即缺失、不用 COMEX 期银顶替",
+    "gold_oil_ratio": "同日期现货金(XAU/USD)÷WTI原油期货(CL)；分子现货、分母期货（EIA现货列已删除），与宏观仪表盘现货/现货口径分列、数值不可直接对比",
     "wti_fut_broker": "新浪财经 CL 日线（WTI期货）交叉核对，期货口径、不冒充现货",
     "brent_fut_broker": "新浪财经 OIL 日线（Brent期货）交叉核对，期货口径、不冒充现货",
     "score": "未记录当日模型/输入/评分快照，不事后回算",
@@ -78,6 +81,8 @@ ROW_DEFS = [
     ("cftc_net", "CFTC 净多头（已发布周度值）", 0, "手"),
     ("wti_fut", "WTI 原油期货（Investing CL）", 2, "美元/桶"),
     ("brent_fut", "Brent 原油期货（Investing LCO）", 2, "美元/桶"),
+    ("gold_silver_ratio", "金银比（现货金/现货银）", 2, "倍"),
+    ("gold_oil_ratio", "金油比（现货金/WTI期货）", 2, "倍"),
     ("score", "历史综合评分（未记录，不回算）", 0, "/100"),
 ]
 
@@ -825,6 +830,14 @@ def _source(key, history):
         default_source, default_url = "世界黄金协会 WGC · 官方日度 LBMA PM 定盘价", "https://www.gold.org/goldhub/data/gold-prices"
     elif key in URLS:
         default_source, default_url = "Investing.com 历史数据", URLS[key]
+    elif key == "silver":
+        default_source, default_url = "Trading Economics · XAGUSD:CUR 现货白银日线", "https://tradingeconomics.com/commodity/silver"
+    elif key == "gold_silver_ratio":
+        default_source = "同日期派生：现货金(XAU/USD)÷现货银(XAG/USD)"
+        default_url = "https://tradingeconomics.com/commodity/silver"
+    elif key == "gold_oil_ratio":
+        default_source = "同日期派生：现货金(XAU/USD)÷WTI原油期货(CL)"
+        default_url = "https://www.investing.com/commodities/crude-oil-historical-data"
     elif key in ("us02y", "us10y", "us30y", "tips10", "bei10"):
         default_source = ("U.S. Treasury 官方日度实际收益率曲线" if key == "tips10"
                           else "U.S. Treasury 官方日度名义收益率曲线" if key != "bei10"
@@ -991,6 +1004,34 @@ def build_compare(raw, now=None):
         # SPDR 与 WTI/Brent期货 已有可核录的日度历史证据，走与现货金相同的同单元格准入。
         for key in ("spdr", "wti_fut", "brent_fut"):
             row[key], row["metadata"][key] = _daily_cell(key, day, lookup.get(key, {}), history)
+        # 派生比价：金银比=同日现货金÷现货银；金油比=同日现货金÷WTI期货。
+        # 分子统一取表内 gold 列（现货 XAU/USD），分母分别取 TE 现货银与 wti_fut；
+        # 只算同日、缺任一侧即缺失，不跨日拼接、不用不同口径顶替。
+        silver_v, silver_md = _daily_cell("silver", day, lookup.get("silver", {}), history)
+        if row["gold"] is not None and silver_v not in (None, 0):
+            row["gold_silver_ratio"] = round(row["gold"] / silver_v, 3)
+            row["metadata"]["gold_silver_ratio"] = _metadata(
+                "gold_silver_ratio", day, history, {"asof": day},
+                status="stale" if "stale" in (row["metadata"]["gold"]["status"], silver_md["status"]) else "ok",
+                reason="同日期现货金÷现货银；不跨日拼接")
+            row["metadata"]["gold_silver_ratio"]["inputs"] = [row["metadata"]["gold"], silver_md]
+        else:
+            row["gold_silver_ratio"] = None
+            row["metadata"]["gold_silver_ratio"] = _metadata(
+                "gold_silver_ratio", day, history, status="missing",
+                reason="缺同日现货银日线；不跨日、不用 COMEX 期银顶替")
+        if row["gold"] is not None and row["wti_fut"] not in (None, 0):
+            row["gold_oil_ratio"] = round(row["gold"] / row["wti_fut"], 3)
+            row["metadata"]["gold_oil_ratio"] = _metadata(
+                "gold_oil_ratio", day, history, {"asof": day},
+                status="stale" if "stale" in (row["metadata"]["gold"]["status"], row["metadata"]["wti_fut"]["status"]) else "ok",
+                reason="同日期现货金÷WTI期货；分子现货、分母期货，不跨日拼接")
+            row["metadata"]["gold_oil_ratio"]["inputs"] = [row["metadata"]["gold"], row["metadata"]["wti_fut"]]
+        else:
+            row["gold_oil_ratio"] = None
+            row["metadata"]["gold_oil_ratio"] = _metadata(
+                "gold_oil_ratio", day, history, status="missing",
+                reason="缺同日现货金或WTI期货；不跨日、不用布伦特或盘中价顶替")
         # 历史综合评分没有当日模型/输入快照，按设计不回算。
         row["score"] = None
         row["metadata"]["score"] = _metadata("score", day, history, status="not_recorded", reason=BASIS["score"])
