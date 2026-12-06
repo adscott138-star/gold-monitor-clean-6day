@@ -23,6 +23,7 @@ import requests
 import xlrd
 
 import sources
+import fed_prob
 
 CACHE_DIR = sources.CACHE_DIR
 UA = sources.UA
@@ -533,6 +534,118 @@ def fetch_wgc_cb_monthly(force=False):
     return cached("wgc_cb_monthly", 21600, run, force=force)
 
 
+# ---------------------------------------------------------------------------
+# 中国央行黄金储备（国家外汇管理局「官方储备资产」官方 XLSX）
+# ---------------------------------------------------------------------------
+SAFE_LIST_URL = "https://www.safe.gov.cn/safe/whcb/index.html"
+SAFE_BASE = "https://www.safe.gov.cn"
+OZ_TONNE = 0.0000311034768          # 1 金衡盎司 = 31.1034768 克
+WAN_OZ_TONNE = OZ_TONNE * 10000     # 1 万盎司 ≈ 0.31103 吨
+
+
+def fetch_pboc_gold(force=False):
+    """中国央行黄金储备月度变化，取外汇管理局官方「官方储备资产」XLSX 的万盎司序列。
+
+    为什么用外汇局而不是国外源：该数据只有中国官方按月首发，WGC/TE/IMF 均为转引且滞后，
+    外汇局是官方机构（非自媒体），且提供可直接解析的 XLSX，符合「不用国内自媒体」的底线。
+    月增持 = 本期万盎司 - 上期万盎司，换算成吨。
+    """
+    def run():
+        from bs4 import BeautifulSoup
+        import urllib.parse
+        import openpyxl
+
+        # 1) 栏目页找最新的「官方储备资产（20XX年）」条目
+        # 外汇局页面实际是 UTF-8，但响应头声明 ISO-8859-1，必须显式指定编码否则中文全乱码
+        r = requests.get(SAFE_LIST_URL, headers={"User-Agent": UA}, timeout=25)
+        r.raise_for_status()
+        r.encoding = "utf-8"
+        soup = BeautifulSoup(r.text, "html.parser")
+        cands = []
+        for a in soup.select("a[href]"):
+            txt = a.get_text(" ", strip=True)
+            m = re.search(r"官方储备资产[（(]\s*(20\d{2})\s*年\s*[）)]", txt)
+            if m:
+                href = urllib.parse.urljoin(SAFE_BASE, a["href"])
+                if "/safe/" in href:
+                    cands.append((int(m.group(1)), href))
+        if not cands:
+            raise ValueError("外汇局栏目页未找到「官方储备资产」条目")
+        year, detail_url = max(cands)
+
+        # 2) 详情页取 XLSX 直链（文件名带哈希，随月份变化，必须动态提取）
+        r2 = requests.get(detail_url, headers={"User-Agent": UA}, timeout=25)
+        r2.raise_for_status()
+        r2.encoding = "utf-8"
+        s2 = BeautifulSoup(r2.text, "html.parser")
+        xlsx_url = None
+        for a in s2.select("a[href]"):
+            href = a["href"]
+            if href.lower().split("?")[0].endswith(".xlsx") and "/file/file/" in href:
+                xlsx_url = urllib.parse.urljoin(SAFE_BASE, href)
+                break
+        if not xlsx_url:
+            raise ValueError("详情页未找到 XLSX 附件：%s" % detail_url)
+
+        # 3) 下载并解析
+        r3 = requests.get(xlsx_url, headers={"User-Agent": UA, "Referer": detail_url}, timeout=30)
+        r3.raise_for_status()
+        if not r3.content[:2] == b"PK":
+            raise ValueError("附件不是有效 XLSX（可能被重定向到登录页）")
+        wb = openpyxl.load_workbook(io.BytesIO(r3.content), data_only=True)
+        ws = wb[wb.sheetnames[0]]
+
+        # 表头行：含 20XX.MM 的月份标记，用于确定每个数据列属于哪个月
+        month_cols = {}
+        for row in ws.iter_rows(min_row=1, max_row=8):
+            for cell in row:
+                v = str(cell.value or "").replace("\xa0", "").strip()
+                m = re.match(r"^(20\d{2})\.(\d{2})$", v)
+                if m:
+                    month_cols[cell.column] = (int(m.group(1)), int(m.group(2)))
+            if month_cols:
+                break
+
+        # 万盎司行：整行单元格形如「7830万盎司」
+        series = {}
+        for row in ws.iter_rows(min_row=1, max_row=ws.max_row):
+            for cell in row:
+                v = str(cell.value or "").replace("\xa0", "").strip()
+                m = re.match(r"^([\d,]+)\s*万盎司$", v)
+                if m and cell.column in month_cols:
+                    series[month_cols[cell.column]] = float(m.group(1).replace(",", ""))
+        if len(series) < 2:
+            raise ValueError("万盎司序列不足两期，无法计算月度变化（解析到 %d 期）" % len(series))
+
+        keys = sorted(series)
+        latest, prev = keys[-1], keys[-2]
+        cur, last = series[latest], series[prev]
+        # 连续增持：从最新一期往回数，逐月递增的月数
+        streak = 0
+        for i in range(len(keys) - 1, 0, -1):
+            if series[keys[i]] > series[keys[i - 1]]:
+                streak += 1
+            else:
+                break
+        period = "%04d-%02d" % latest
+        prev_period = "%04d-%02d" % prev
+        return {"status": "ok",
+                "source": "国家外汇管理局 · 官方储备资产（%d年）XLSX" % year,
+                "url": detail_url, "tier": "A-官方一手",
+                "value": round(cur, 1), "unit": "万盎司",
+                "value_tonnes": round(cur * WAN_OZ_TONNE, 1),
+                "monthly_add_wan_oz": round(cur - last, 1),
+                "monthly_add_tonnes": round((cur - last) * WAN_OZ_TONNE, 2),
+                "prev_period": prev_period, "prev_wan_oz": round(last, 1),
+                "period": period, "streak_months": streak,
+                "asof": period + "-01",
+                "note": ("外汇局官方储备资产表「4.黄金」万盎司子行；月增持=本期-上期，"
+                         "1万盎司≈0.31103吨。官方仅公布整数万盎司，吨数存在±0.02吨舍入。"
+                         "连续增持月数只在本年度表内统计，跨年未并入。")}
+    return cached("pboc_gold", 21600, run, force=force)
+
+
+
 def fetch_ff_futures(force=False):
     """CBOT 30天联邦基金期货近月合约：隐含政策利率观察（非FedWatch会议概率）。"""
     def run():
@@ -747,7 +860,8 @@ JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "term_premium_static": fetch_term_premium_static, "comexlive": fetch_comexlive,
         "tradingview_markets": fetch_tradingview_markets, "spot_history": fetch_spot_history,
         "spdr_hist": fetch_spdr_hist, "tv_hist": fetch_tv_hist, "te_hist": fetch_te_hist,
-        "tv_daily_snapshot": fetch_tv_daily_snapshot}
+        "tv_daily_snapshot": fetch_tv_daily_snapshot,
+        "fomc_prob": fed_prob.fetch_fomc_prob, "pboc_official": fetch_pboc_gold}
 
 
 def collect(force=False, job_timeout=150):

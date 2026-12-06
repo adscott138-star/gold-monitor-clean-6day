@@ -92,6 +92,8 @@ def admit_indicators(i, raw, now=None):
         child=bv.get(sid,{})
         if b.get("status") in {"ok","stale"} and child.get("status")=="ok" and child.get("value") is not None:
             apply([k],b,child.get("asof"),max_days=95)
+            if k=="cpi_yoy":   # 环比与同比同源，但环比观察期是最新指数所属月份
+                apply(["cpi_mom"],b,child.get("index_period") or child.get("asof"),max_days=95)
         else:
             backup=raw.get("fred",{})
             apply([k],dict(backup,source="FRED备份 · "+fid),(fv.get(fid) or {}).get("asof"),max_days=95)
@@ -198,8 +200,7 @@ def admit_indicators(i, raw, now=None):
     apply(["debt_now_tn"],us,us.get("asof"),max_days=7)
     apply(["avg_rate"],us,us.get("avg_rate_asof",us.get("asof")),max_days=65)
     mv=raw.get("manual",{}).get("values",{}).get("items",{}) or {}
-    manual_map={"cb_monthly_t":("pboc_gold_reserve",65),"cb_streak":("pboc_gold_reserve",65),"cb_reserve_share":("gold_share_of_reserves",65),
-                "prob_dec_hike":("fedwatch_dec_hike",2),"prob_oct_hold":("fedwatch_oct_hold",2),
+    manual_map={"cb_reserve_share":("gold_share_of_reserves",65),
                 "sge_au9999":("sge_au9999",5),"jewelry":("jewelry_price",2),"recent_low":("recent_low",20),
                 "year_low":("year_low",400),"brent":("brent",5),"core_pce_manual":("core_pce_aug",95)}
     # 一手源失败的字段回退到人工核验源准入
@@ -224,16 +225,42 @@ def admit_indicators(i, raw, now=None):
             except (ValueError,AttributeError): pass
             if not item.get("url"): source["verification_status"]="unverified"
         apply([k],source,item.get("asof"),max_days=days,manual=True)
+    # —— 自动一手源准入：中国央行黄金储备（外汇局官方储备资产 XLSX，月度）——
+    pg=ex.get("pboc_official") or {}
+    if pg.get("status")=="ok":
+        apply(["cb_monthly_t","cb_streak","cb_reserve_tonnes"],pg,pg.get("asof"),max_days=70)
+    else:
+        # 官方源失败时才回退人工核录，且仍需通过 manual 证据校验
+        for k,(mk,days) in {"cb_monthly_t":("pboc_gold_reserve",65),
+                            "cb_streak":("pboc_gold_reserve",65)}.items():
+            item=mv.get(mk,{})
+            source=dict(item,status="ok",_ts=raw.get("manual",{}).get("_ts"))
+            if item.get("verification_status")=="verified":
+                try: source["_ts"]=datetime.fromisoformat(str(item.get("verified_at")).replace("Z","+00:00")).timestamp()
+                except (ValueError,AttributeError): pass
+                if not item.get("url"): source["verification_status"]="unverified"
+            apply([k],source,item.get("asof"),max_days=days,manual=True)
+    # —— 自动一手源准入：FOMC 三分支概率（CBOT 联邦基金期货自算）——
+    fpp=ex.get("fomc_prob") or {}
+    prob_keys=["prob_hike","prob_hold","prob_cut","prob_hike_25","prob_hike_50","prob_cut_25","prob_dec_hike"]
+    apply(prob_keys,fpp,fpp.get("asof"),max_days=45)
+    # 概率必须指向尚未到期、且与官方日历一致的下一会议，否则整体置未知
+    if any(i.get(k) is not None for k in prob_keys):
+        mt=parsedate(fpp.get("meeting"))
+        nd=parsedate(raw.get("policy",{}).get("next_meeting_end"))
+        bad = mt is None or mt<=today or (nd is not None and mt!=nd)
+        for k in prob_keys:
+            if bad:
+                i[k]=None; q[k].update(status="unknown",
+                    reason="概率须匹配官方下一会议且未到期（会议=%s，日历=%s）"%(fpp.get("meeting"),raw.get("policy",{}).get("next_meeting_end")))
+            elif not (isinstance(i.get(k),(int,float)) and 0<=i[k]<=100):
+                i[k]=None; q[k].update(status="unknown",reason="概率须落在 0–100%")
     sp=raw.get("spdr",{})
     apply(["spdr","spdr_chg"],sp,sp.get("asof"),max_days=5)
-    # 当前概率只允许明确指向尚未结束的会议
-    for k,mk in [("prob_dec_hike","fedwatch_dec_hike"),("prob_oct_hold","fedwatch_oct_hold")]:
-        mt=parsedate((mv.get(mk,{}) or {}).get("meeting_end"))
-        value=i.get(k)
-        next_date=parsedate(raw.get("policy",{}).get("next_meeting_end"))
-        item=mv.get(mk,{})
-        if mt is None or mt<=today or mt!=next_date or value is None or not 0<=value<=100 or item.get("unit")!="%":
-            i[k]=None; q[k].update(status="unknown",reason="概率须0–100%、匹配官方下一会议且未到期；事件/范围/单位不符则未知")
+    # 旧的单一幅度人工概率已由自算三分支取代；未获准入时保持未知
+    for k in ("prob_oct_hold",):
+        if i.get(k) is not None:
+            i[k]=None; q[k]={"status":"unknown","reason":"旧人工概率未获准入，已由 CBOT 期货自算三分支取代"}
     # 附加一手观测：明确来源/观察期，只作交叉核对，不进入评分覆盖
     nrates=(ex.get("nyfed_rates") or {})
     nr=nrates.get("rates") or {}

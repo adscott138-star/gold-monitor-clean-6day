@@ -110,6 +110,11 @@ def build_indicators(raw):
         d = bv.get(sid) or {}
         return d.get("value") if raw.get("bls",{}).get("status") in {"ok","stale"} and d.get("status") in {"ok","stale"} else None
 
+    def blsnode(sid):
+        """BLS 原始节点（取环比/指数所属月份等附加字段）。"""
+        d = bv.get(sid) or {}
+        return d if raw.get("bls",{}).get("status") in {"ok","stale"} and d.get("status") in {"ok","stale"} else {}
+
     def tvv(k, f="price"):
         d = tv.get(k) or {}
         return d.get(f) if d.get("status") in {"ok","stale"} else None
@@ -173,6 +178,11 @@ def build_indicators(raw):
         # CPI / 失业率优先取 BLS（一手发布方），FRED 为备份
         "cpi_yoy": coalesce(blsv("CUUR0000SA0"),fredv("CPIAUCSL")),
         "core_cpi_yoy": coalesce(blsv("CUUR0000SA0L1E"),fredv("CPILFESL")),
+        # CPI 最新指数所属月份与环比：同比可能因上年同月停发而滞后，环比反映最新一期
+        "cpi_mom": blsnode("CUUR0000SA0").get("mom"),
+        "core_cpi_mom": blsnode("CUUR0000SA0L1E").get("mom"),
+        "cpi_index_period": blsnode("CUUR0000SA0").get("index_period"),
+        "cpi_yoy_asof": blsnode("CUUR0000SA0").get("asof"),
         # 核心PCE/PCE同比：BEA官方hist.xlsx一手 > FRED备份
         "pce_yoy": coalesce(exv_group("bea_core_pce", "pce_yoy"), fredv("PCEPI")),
         "core_pce_yoy": coalesce(exv_group("bea_core_pce", "core_pce_yoy"), fredv("PCEPILFE")),
@@ -198,12 +208,27 @@ def build_indicators(raw):
         "spdr": sp.get("holding_tonnes"), "spdr_chg": sp.get("change_5_sessions"),
         "global_etf": coalesce(exv_wgc_etf(), manv("global_etf_holding")),
         # cb_monthly_t 保持中国央行语义（前端标注"非全球"）；全球央行净购金用 global_cb_monthly_t
-        "cb_monthly_t": (mv.get("pboc_gold_reserve") or {}).get("monthly_add_tonnes"),
-        "cb_monthly_period": exv_group("wgc_cb_monthly", "period"),
-        "cb_streak": (mv.get("pboc_gold_reserve") or {}).get("streak_months"),
+        # 优先外汇局官方 XLSX（自动、可复算），人工核录仅作兜底
+        "cb_monthly_t": coalesce(exv_group("pboc_official", "monthly_add_tonnes"),
+                                 (mv.get("pboc_gold_reserve") or {}).get("monthly_add_tonnes")),
+        "cb_monthly_period": coalesce(exv_group("pboc_official", "period"), exv_group("wgc_cb_monthly", "period")),
+        "cb_streak": coalesce(exv_group("pboc_official", "streak_months"),
+                              (mv.get("pboc_gold_reserve") or {}).get("streak_months")),
+        "cb_reserve_tonnes": coalesce(exv_group("pboc_official", "value_tonnes"),
+                                      (mv.get("pboc_gold_reserve") or {}).get("value_tonnes")),
         "cb_reserve_share": manv("gold_share_of_reserves"),
-        # —— 政策概率 ——
-        "prob_dec_hike": manv("fedwatch_dec_hike"),
+        # —— 政策概率（CBOT 联邦基金期货自算，三分支齐全）——
+        "prob_hike": exv_group("fomc_prob", "hike"),
+        "prob_hold": exv_group("fomc_prob", "hold"),
+        "prob_cut": exv_group("fomc_prob", "cut"),
+        "prob_hike_25": exv_group("fomc_prob", "hike_25"),
+        "prob_hike_50": exv_group("fomc_prob", "hike_50"),
+        "prob_cut_25": exv_group("fomc_prob", "cut_25"),
+        "fomc_meeting": exv_group("fomc_prob", "meeting"),
+        "fomc_implied_after": exv_group("fomc_prob", "implied_after"),
+        "fomc_implied_bp": exv_group("fomc_prob", "implied_change_bp"),
+        # 兼容旧字段名：指向新自算的加息概率（不再引用国内媒体转引值）
+        "prob_dec_hike": exv_group("fomc_prob", "hike"),
         "prob_oct_hold": manv("fedwatch_oct_hold"),
         # 政策利率预期观察：CBOT ZQ近月联邦基金期货隐含利率（非FedWatch概率）
         "ff_implied_rate": exv_group("ff_futures", "implied_rate"),
@@ -460,22 +485,37 @@ def scenario_weighted(probs=None,spot=None):
 
 
 def build_fomc(raw,i):
-    p=raw.get("policy",{})
-    next_day=p.get("next_meeting_end")
-    if not next_day or next_day<=datetime.now(timezone.utc).date().isoformat(): next_day=None
-    # 有效的下一会议加息25bp概率（财联社核录CME FedWatch，经准入）；仅代表单一幅度分支
-    hike=i.get("prob_dec_hike")
-    src="财联社核录 CME FedWatch" if hike is not None else "无合格市场概率"
-    detail_prob=(f"{src}：下一会议加息25bp概率 {hike:.1f}%，加息50bp约7.3%（同篇快讯，未单列准入）；"
-                 "整体加息/维持/降息三分概率缺完整同口径数据，分列未知，不把单一幅度当全体。") if hike is not None else \
-                f"会议结束日 {next_day or '待官方核验'}。缺有效市场概率时显示未知；加息已充分定价可出现卖预期买事实。"
+    p=raw.get("policy",{}) or {}
+    fp=(raw.get("extra") or {}).get("fomc_prob") or {}
+    ok = fp.get("status")=="ok"
+    next_day=i.get("fomc_meeting") or p.get("next_meeting_end")
+    hike,hold,cut=i.get("prob_hike"),i.get("prob_hold"),i.get("prob_cut")
+    implied=i.get("fomc_implied_after"); bp=i.get("fomc_implied_bp")
+    h25,h50,c25=i.get("prob_hike_25"),i.get("prob_hike_50"),i.get("prob_cut_25")
+    src="CBOT 联邦基金期货(ZQ)自算" if ok else "无合格市场概率"
+
+    def _fmt(v):
+        return f"{v:.1f}%" if isinstance(v,(int,float)) else "未知"
+
+    detail_tail=(f"隐含会议后利率 {implied:.3f}%（较当前 {bp:+.1f}bp），"
+                 f"按 25bp 网格插值。来源为 CBOT ZQ 合约自算，非引用 CME 页面、非国内媒体转引。"
+                 ) if ok and isinstance(implied,(int,float)) and isinstance(bp,(int,float)) else \
+                (fp.get("error") or "缺有效市场概率时显示未知，不以单一幅度反推整体。")
+
     return [
-        {"id":"F1","label":"下一会议：加息25bp","prob":hike,"market":hike,"range":"先观察实际利率与美元反应","tone":"bear",
-         "detail":detail_prob},
-        {"id":"F2","label":"下一会议：维持","prob":None,"market":None,"range":"鹰派/中性措辞需原文核验","tone":"neutral",
-         "detail":"整体维持概率缺同口径核录值，显示未知；不可从加息分支反推。声明、记者会、预期差及价格响应分层观察。"},
-        {"id":"F3","label":"下一会议：降息","prob":None,"market":None,"range":"政策宽松 vs 流动性危机区分","tone":"bull",
-         "detail":f"会议结束日 {next_day or '待官方核验'}；缺合格降息概率来源，显示未知。降息通常减机会成本，但危机初期美元挤压可压制黄金。"},
+        {"id":"F1","label":"下一会议：加息","prob":hike,"market":hike,
+         "range":"先观察实际利率与美元反应","tone":"bear",
+         "detail":(f"{src}：整体加息 {_fmt(hike)}（其中 25bp {_fmt(h25)}、50bp {_fmt(h50)}）。"+detail_tail)
+                  if hike is not None else f"会议结束日 {next_day or '待官方核验'}；{detail_tail}"},
+        {"id":"F2","label":"下一会议：维持","prob":hold,"market":hold,
+         "range":"鹰派/中性措辞需原文核验","tone":"neutral",
+         "detail":(f"{src}：维持不变 {_fmt(hold)}。三分支概率由同一组期货合约一次性导出，合计为 100%。")
+                  if hold is not None else "维持概率缺失，显示未知；不从加息分支反推。"},
+        {"id":"F3","label":"下一会议：降息","prob":cut,"market":cut,
+         "range":"政策宽松 vs 流动性危机区分","tone":"bull",
+         "detail":(f"{src}：整体降息 {_fmt(cut)}（其中 25bp {_fmt(c25)}）。降息通常减机会成本，"
+                   "但危机初期美元挤压可压制黄金。")
+                  if cut is not None else f"会议结束日 {next_day or '待官方核验'}；缺合格降息概率来源，显示未知。"},
     ]
 
 

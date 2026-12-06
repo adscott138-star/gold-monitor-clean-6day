@@ -12,6 +12,7 @@
 """
 import csv
 import math
+import calendar
 import io
 import json
 import os
@@ -671,9 +672,17 @@ def fetch_bls(force=False):
             d = dict(pts)
             label = BLS_SERIES.get(sid, sid)
             latest_k, latest_v = sorted(pts, reverse=True)[0]
+            # asof 记为「该数据月份的月末」：月度统计覆盖整月，记月初会让准入窗口凭空多算近一个月
+            def _monthend(k):
+                try:
+                    y, m = k.split("-")[0], k.split("-")[1]
+                    yi, mi = int(y), int(m.lstrip("M"))
+                    return "%04d-%02d-%02d" % (yi, mi, calendar.monthrange(yi, mi)[1])
+                except (ValueError, IndexError):
+                    return k
             if sid == "LNS14000000":          # 失业率本身即百分比
                 out[sid] = {"name": label, "unit": "%", "status": "ok",
-                            "value": round(latest_v, 1), "asof": latest_k,
+                            "value": round(latest_v, 1), "asof": _monthend(latest_k),
                             "index": latest_v}
             else:
                 yoy = None
@@ -683,13 +692,32 @@ def fetch_bls(force=False):
                         yoy = round((d[k] / d[prev] - 1) * 100, 2)
                         latest_k, latest_v = k, d[k]
                         break
+                # 环比：最新月 vs 上月（仅在连续月份时计算，避免跨缺口错比）
+                mom = None
+                kd = sorted(d, reverse=True)
+                if len(kd) >= 2:
+                    a, b = kd[0], kd[1]
+                    try:
+                        def _mi(x):
+                            y, m = x.split("-")[0], x.split("-")[1]
+                            return int(y) * 12 + int(m.lstrip("M"))
+                        gap = _mi(a) - _mi(b)
+                        if gap == 1:
+                            mom = round((d[a] / d[b] - 1) * 100, 2)
+                    except (ValueError, IndexError):
+                        pass
                 out[sid] = {"name": label, "unit": "%", "status": "ok",
-                            "value": yoy, "asof": latest_k, "index": round(latest_v, 3)}
+                            "value": yoy, "asof": _monthend(latest_k),
+                            "index": round(latest_v, 3), "mom": mom,
+                            "index_period": _monthend(kd[0]) if kd else None}
         if not out:
             raise ValueError("BLS 无有效序列")
         return {"status": "ok", "source": "U.S. Bureau of Labor Statistics · Public API v1",
                 "tier": "A-月更", "values": out, "url":"https://www.bls.gov/cpi/",
-                "note": "CPI 为一手发布方口径；失业率 U-3 全国口径"}
+                "note": ("CPI 为一手发布方口径；失业率 U-3 全国口径。"
+                         "同比取「最近一个可算同比的月份」：某月若上一年同月停发（如 2025年10月美国政府停摆，"
+                         "BLS 该月值为「-」），则该月同比不可得，自动回退到上一个可算月份并在此披露。"
+                         "index_period 为最新指数所属月份，mom 为最新月环比。")}
     return cached("bls", 43200, run, force=force, allow_refresh=False)
 
 
