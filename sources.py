@@ -23,7 +23,7 @@ import re
 from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from datetime import datetime, timezone, timedelta
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 
 import requests
 import source_registry
@@ -67,6 +67,10 @@ RETIRED_SOURCES = [
 # 缓存
 # ---------------------------------------------------------------------------
 _CACHE_LOCK = threading.RLock()
+# 东方财富（push2his）对并发/高频请求敏感，会直接 RemoteDisconnected。
+# broker_hist（171 系列美债）与 spot_history（100.UDI 美元指数）共用此锁，
+# 保证同一时刻只有一个东财请求在途，避免互相加剧限流。
+EM_LOCK = threading.Lock()
 
 def _cache_get(key):
     p = os.path.join(CACHE_DIR, key + ".json")
@@ -336,36 +340,41 @@ def _yoy(pts):
     return out
 
 
-def fetch_fred(force=False):
+def fetch_fred(force=False, budget=70):
     def run():
         out, failed = {}, []
+        started = time.time()
 
         need_full = ["CPIAUCSL", "CPILFESL", "PCEPI", "PCEPILFE",
                      "GFDEBTN", "GFDEGDQ188S", "A091RC1Q027SBEA", "M2SL", "PAYEMS"]
         need_recent = [k for k in FRED_SERIES if k not in need_full]
 
-        # 硬截止时间：后台刷新不允许无限拖长，超时后剩余系列直接沿用缓存
-
-        with ThreadPoolExecutor(max_workers=3) as ex:
+        # 硬截止时间：云端 FRED 长期不可达时会逐个系列重试，必须有总预算，
+        # 否则单源即可把整轮宏观刷新拖到数分钟（macro_running 长期为 true 的根因之一）。
+        ex = ThreadPoolExecutor(max_workers=3)
+        try:
             f_full = {k: ex.submit(_fred_one, k) for k in need_full}
             f_rec = {k: ex.submit(_fred_one, k, (datetime.now()-timedelta(days=550)).date().isoformat()) for k in need_recent}
 
             for k, fu in f_rec.items():
                 name, unit, dp = FRED_SERIES[k]
+                remain = max(1.0, budget - (time.time() - started))
                 try:
-                    pts = fu.result()
+                    pts = fu.result(timeout=remain)
                     d, v = pts[-1]
                     prev = pts[-6][1] if len(pts) >= 6 else None
                     out[k] = {"name": name, "unit": unit, "value": round(v, dp),
                               "asof": d, "prev_5d": prev, "status": "ok", "history": [{"date": d0, "value": v0} for d0,v0 in pts[-30:]]}
                 except Exception as e:
-                    failed.append({"id": k, "error": str(e)[:100]})
+                    err = ("超出预算 %ss" % budget) if isinstance(e, FuturesTimeout) else str(e)[:100]
+                    failed.append({"id": k, "error": err})
                     out[k] = {"name": name, "unit": unit, "status": "failed"}
 
             for k, fu in f_full.items():
                 name, unit, dp = FRED_SERIES[k]
+                remain = max(1.0, budget - (time.time() - started))
                 try:
-                    pts = fu.result()
+                    pts = fu.result(timeout=remain)
                     d, v = pts[-1]
                     y = _yoy(pts)
                     item = {"name": name, "unit": unit, "value": round(v, dp), "asof": d,
@@ -379,8 +388,11 @@ def fetch_fred(force=False):
                         item["value"] = round(v / 1000, 3)
                     out[k] = item
                 except Exception as e:
-                    failed.append({"id": k, "error": str(e)[:100]})
+                    err = ("超出预算 %ss" % budget) if isinstance(e, FuturesTimeout) else str(e)[:100]
+                    failed.append({"id": k, "error": err})
                     out[k] = {"name": name, "unit": unit, "status": "failed"}
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
 
         # 派生：CPI / 核心CPI / PCE / 核心PCE 同比
         for sid, label in [("CPIAUCSL", "CPI 同比"), ("CPILFESL", "核心 CPI 同比"),
@@ -864,28 +876,42 @@ def collect_all(realtime_only=True):
     return result
 
 
-def refresh_macro():
-    """各源独立刷新；历史放在收益率之后，失败不影响其余源。"""
+def refresh_macro(job_timeout=120, total_budget=300):
+    """各源独立刷新；历史放在最后（依赖前面各源缓存），失败不影响其余源。
+
+    每个源设单源超时与总预算，官方源与官方扩展源并行执行；
+    避免串行叠加把一轮刷新拖到 3 分钟以上（macro_running 长期为 true 的根因）。
+    """
+    import official_extra
     jobs = {"fred":fetch_fred, "cftc":fetch_cftc, "ust":fetch_treasury,
             "usty":fetch_ust_yields, "bls":fetch_bls, "policy":fetch_policy, "media":fetch_media, "spdr":fetch_spdr}
     summary = {}
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    started = time.time()
+    ex = ThreadPoolExecutor(max_workers=6)
+    try:
         fs = {k:ex.submit(fn, True) for k,fn in jobs.items()}
+        extra_f = ex.submit(official_extra.refresh_all)   # 与官方源并行，不再串行叠加
         for k,f in fs.items():
+            remain = max(1.0, total_budget - (time.time() - started))
             try:
-                d=f.result()
+                d=f.result(timeout=min(job_timeout, remain))
                 summary[k]={"status":d.get("status"), "ts":d.get("_ts"), "asof":d.get("asof"),
                             "failed":len(d.get("failed",[]) or [])}
+            except FuturesTimeout:
+                summary[k]={"status":"timeout", "error":"%ss 未返回" % job_timeout}
             except Exception as e:
                 summary[k]={"status":"failed", "error":str(e)[:120]}
-    import official_extra
-    try:
-        ex=official_extra.refresh_all()
-        for k,v in ex.items():
-            if isinstance(v,dict) and k!="collected_at":
-                summary["extra_"+k]={"status":v.get("status"),"asof":v.get("asof")}
-    except Exception as e:
-        summary["extra"]={"status":"failed","error":str(e)[:120]}
+        try:
+            exr=extra_f.result(timeout=max(1.0, total_budget - (time.time() - started)))
+            for k,v in exr.items():
+                if isinstance(v,dict) and k!="collected_at":
+                    summary["extra_"+k]={"status":v.get("status"),"asof":v.get("asof")}
+        except FuturesTimeout:
+            summary["extra"]={"status":"timeout","error":"%ss 未返回" % job_timeout}
+        except Exception as e:
+            summary["extra"]={"status":"failed","error":str(e)[:120]}
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     import historical
     try:
         h=historical.fetch_history(force=True)

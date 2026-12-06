@@ -131,10 +131,16 @@ def parse_sina(text):
     return out[-MAX_POINTS:]
 
 
-def fetch_broker_hist(force=False):
-    """抓取券商平台美债收益率与原油期货日线；force=True 时重抓。"""
+def fetch_broker_hist(force=False, budget=70):
+    """抓取券商平台美债收益率与原油期货日线；force=True 时重抓。
+
+    budget: 单次抓取总预算（秒）。东财持续 RemoteDisconnected 时，8 次重试×20s 超时
+    串行 6 品种会把后台刷新拖到 20 分钟以上（macro_running 长期为 true 的根因）；
+    改为 4 次重试/12s 超时 + 总预算，超预算即跳过剩余品种并继承旧缓存，不写脏值。
+    """
     def run():
         import time
+        started = time.time()
         out = {
             "status": "ok",
             "source": "东方财富美债收益率 + 新浪原油期货日线（券商/财经平台）",
@@ -151,29 +157,41 @@ def fetch_broker_hist(force=False):
 
         def one(meta):
             last = None
-            # 东财 push2his 偶发 RemoteDisconnected（限流），退避重试 8 次。
-            for attempt in range(8):
+            # 东财 push2his 偶发 RemoteDisconnected（限流）：4 次退避重试，单次 12s 超时。
+            for attempt in range(4):
+                if time.time() - started > budget:
+                    raise TimeoutError("券商源抓取超出总预算 %ss" % budget)
                 try:
                     if meta["fetch"] == "eastmoney":
-                        r = sess.get(EM_KLINE + meta["secid"],
-                                     headers={"User-Agent": UA, "Referer": EM_REFERER,
-                                              "Accept": "*/*", "Connection": "keep-alive"}, timeout=20)
+                        with sources.EM_LOCK:   # 与 spot_history 串行，避免同时打东财被限流
+                            r = sess.get(EM_KLINE + meta["secid"],
+                                         headers={"User-Agent": UA, "Referer": EM_REFERER,
+                                                  "Accept": "*/*", "Connection": "keep-alive"}, timeout=12)
                         r.raise_for_status()
                         return parse_eastmoney(r.json())
                     r = sess.get(SINA_FUT + meta["symbol"],
-                                 headers={"User-Agent": UA, "Referer": SINA_REFERER}, timeout=25)
+                                 headers={"User-Agent": UA, "Referer": SINA_REFERER}, timeout=18)
                     r.raise_for_status()
                     return parse_sina(r.text)
                 except Exception as exc:
                     last = exc
-                    if attempt < 7:
-                        time.sleep(1.2 * (attempt + 1))
+                    if attempt < 3:
+                        time.sleep(1.0 * (attempt + 1))
             raise last
 
         for key, meta in PRODUCTS.items():
+            if time.time() - started > budget:
+                out["failed"].append({"key": key, "error": "超出抓取总预算 %ss，跳过" % budget})
+                inherited = prev_records.get(key)
+                if inherited:
+                    out["records"][key] = inherited
+                    out["sources"][key] = {"status": "stale", "source": meta["source"],
+                                           "count": len(inherited), "asof": inherited[-1]["date"],
+                                           "error": "超出抓取总预算"}
+                continue
             try:
                 recs = one(meta)
-                time.sleep(0.4)  # 品种间轻微间隔，降低东财限流概率
+                time.sleep(1.2)  # 品种间隔：东财对连续请求敏感，拉开间隔降低断连概率
                 if not recs:
                     raise ValueError("无有效日线记录")
                 meta_url = ("https://quote.eastmoney.com/" if meta["fetch"] == "eastmoney"

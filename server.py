@@ -20,6 +20,7 @@ _snapshot_lock=threading.Lock()
 _refresh_lock=threading.Lock()
 SNAPSHOT_TTL=25
 MACRO_INTERVAL=900
+REFRESH_HARD_TIMEOUT=600   # 单轮刷新硬超时：超时释放单飞锁，避免 macro_running 永久为 true
 
 
 def stamp(): return datetime.now().astimezone().isoformat()
@@ -35,11 +36,27 @@ def _build():
 def _refresh_once():
     if not _refresh_lock.acquire(blocking=False): return False
     try:
-        with _state_lock: _macro["running"]=True
-        try: result=sources.refresh_macro()
-        except Exception as exc:
-            app.logger.exception("宏观刷新失败")
-            result={"error":str(exc)[:160],"at":stamp()}
+        with _state_lock:
+            _macro["running"]=True
+            _macro["started_at"]=time.time()
+        box={}
+        def work():
+            try: box["r"]=sources.refresh_macro()
+            except Exception as exc:
+                app.logger.exception("宏观刷新失败")
+                box["e"]=exc
+        worker=threading.Thread(target=work,daemon=True)
+        worker.start()
+        worker.join(REFRESH_HARD_TIMEOUT)
+        if worker.is_alive():
+            # 兜底：内部各源已设超时，正常不会走到这里；仍卡住则释放单飞锁，让下一轮可继续
+            result={"error":"刷新超时 %ss，已释放单飞锁（后台线程仍在收尾）"%REFRESH_HARD_TIMEOUT,
+                    "at":stamp(),"status":"timeout"}
+            app.logger.warning(result["error"])
+        elif "e" in box:
+            result={"error":str(box["e"])[:160],"at":stamp()}
+        else:
+            result=box.get("r") or {"error":"刷新无返回","at":stamp()}
         with _state_lock: _macro["last"]=result
     finally:
         with _state_lock: _macro["running"]=False

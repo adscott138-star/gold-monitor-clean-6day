@@ -17,7 +17,7 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 
 import requests
 import xlrd
@@ -705,15 +705,22 @@ JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "tv_daily_snapshot": fetch_tv_daily_snapshot}
 
 
-def collect(force=False):
+def collect(force=False, job_timeout=150):
+    """并发刷新各源；单源超过 job_timeout 秒即标记 timeout 并继续，
+    不让某个卡死的源把整轮刷新（以及 macro_running 状态）无限拖住。"""
     result = {}
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    ex = ThreadPoolExecutor(max_workers=4)
+    try:
         fs = {k: ex.submit(fn, force) for k, fn in JOBS.items()}
         for k, f in fs.items():
             try:
-                result[k] = f.result()
+                result[k] = f.result(timeout=job_timeout)
+            except FuturesTimeout:
+                result[k] = {"status": "timeout", "error": "%ss 未返回" % job_timeout}
             except Exception as exc:
                 result[k] = {"status": "failed", "error": str(exc)[:160]}
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
     result["fiscal"] = derive_fiscal(force)
     result["collected_at"] = datetime.now(timezone.utc).astimezone().isoformat()
     return result

@@ -113,9 +113,15 @@ def parse_em_udi(payload):
     return out[-MAX_POINTS:]
 
 
-def fetch_spot_history(force=False):
-    """抓取现货金 XAU/USD 与美元指数 DXY 日线；force=True 时重抓。"""
+def fetch_spot_history(force=False, budget=55):
+    """抓取现货金 XAU/USD 与美元指数 DXY 日线；force=True 时重抓。
+
+    budget: 单次抓取总预算（秒），超预算跳过剩余品种并继承旧缓存，
+    避免东财持续断连时把后台刷新拖长（macro_running 长期为 true 的根因之一）。
+    """
     def run():
+        import time
+        started = time.time()
         out = {
             "status": "ok",
             "source": "新浪财经 XAU + 东方财富 UDI 日线（替代 Investing 禁用接口）",
@@ -132,19 +138,21 @@ def fetch_spot_history(force=False):
         prev_records = prev.get("records", {}) if isinstance(prev, dict) else {}
 
         def one(key):
-            # 新浪/东财偶发连接重置或超时；重试 3 次，避免单次抖动导致六天表列变空。
-            import time
+            # 新浪/东财偶发连接重置或超时；重试 3 次，单次超时收紧到 15/12s。
             meta = PRODUCTS[key]
             last = None
             for attempt in range(3):
+                if time.time() - started > budget:
+                    raise TimeoutError("现货源抓取超出总预算 %ss" % budget)
                 try:
                     if meta["fetch"] == "sina":
                         r = requests.get(SINA_XAU_URL,
-                                         headers={"User-Agent": UA, "Referer": SINA_REFERER}, timeout=35)
+                                         headers={"User-Agent": UA, "Referer": SINA_REFERER}, timeout=15)
                         r.raise_for_status()
                         return parse_sina_xau(r.text)
-                    r = requests.get(EM_UDI_URL,
-                                     headers={"User-Agent": UA, "Referer": EM_REFERER}, timeout=20)
+                    with sources.EM_LOCK:   # 与 broker_hist 串行，避免同时打东财被限流
+                        r = requests.get(EM_UDI_URL,
+                                         headers={"User-Agent": UA, "Referer": EM_REFERER}, timeout=12)
                     r.raise_for_status()
                     return parse_em_udi(r.json())
                 except Exception as exc:
@@ -154,6 +162,15 @@ def fetch_spot_history(force=False):
             raise last
 
         for key, meta in PRODUCTS.items():
+            if time.time() - started > budget:
+                out["failed"].append({"key": key, "error": "超出抓取总预算 %ss，跳过" % budget})
+                inherited = prev_records.get(key)
+                if inherited:
+                    out["records"][key] = inherited
+                    out["sources"][key] = {"status": "stale", "source": meta["source"],
+                                           "count": len(inherited), "asof": inherited[-1]["date"],
+                                           "error": "超出抓取总预算"}
+                continue
             try:
                 recs = one(key)
                 if not recs:
