@@ -594,9 +594,10 @@ def build_all(raw):
     hist_comex_src = _hist_src("comex", 20, "Investing.com 源页核录（COMEX期金GC1!连续合约）",
         "https://www.investing.com/commodities/gold-historical-data",
         "COMEX黄金期货日Price核录，非交易所结算价、日界未核验")
-    hist_spdr_src = _hist_src("spdr", 20, "SPDR Gold Shares 官方持仓档案（静态快照核录）",
+    hist_spdr_src = _hist_src("spdr", 20, "SPDR Gold Shares 官方档案（日度吨数，官方T+1未发布日由1trader聚合补）",
         "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en",
-        "GLD官方档案逐日吨数；无逐条上线时刻，仅作日度对照")
+        "官方档案 `Tonnes of Gold` 列逐日吨数；档案无逐条上线时刻，仅作日度对照；完整历史再分发须权利方许可")
+    hist_spdr_src["crosscheck"] = ((hist.get("sources") or {}).get("spdr_hist") or {}).get("detail")
     hist_cftc_src = _hist_src("cftc_net", 8, "CFTC 官方周度持仓报告（Legacy 仅期货088691）",
         "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
         "官方周报净多，按官方发布日历时刻判定该日17点前已发布的最近一期")

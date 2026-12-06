@@ -275,4 +275,17 @@ SOFR 3.92 / EFFR 3.88 / IORB 3.90 / RRP 0.405十亿 / 非农 159293千人 / 广�
 - 结果：六天表 11-27~12-04 定盘价六天全满（3634.50 / 3653.20 / 3631.70 / 3656.25 / 3765.05 / 3725.60），行数 16 不变（删 1 增 1），无 `usdidx` 行、无 undefined/NaN 脏值。
 - 测试：新增 `test_usdidx_row_removed_and_wgc_row_present`、`test_parse_wgc_price`、`test_parse_wgc_price_empty_raises`，并把原 `test_dxy_history_falls_back_to_usdidx` 改为 `test_dxy_history_uses_dxy_key`；**135 项通过**。
 
+## 增量变更：补齐 SPDR 每日持仓（三源分层，2026-12-06）
+
+| 来源 | 实测 | 角色 |
+|---|---|---|
+| SPDR 官方档案 XLSX `api.spdrgoldshares.com/api/v1/historical-archive` | HTTP 200、XLSX 545 KB、`US GLD Historical Archive` 5544 个交易日、覆盖到 2026-12-03 | **主源**：`Tonnes of Gold` 列逐日吨数 |
+| 1trader.com/en/spdr/ | HTTP 200，日度表含 12-04 = 1,034.43 吨 | **补官方 T+1 未发布日**，须与官方重叠日核对 ≤0.05 吨 |
+| ssga.com GLD 发行人页面 | HTTP 200，页面前端渲染无持仓吨数；`navhist-us-en-gld.xlsx` 有日度 NAV/份额（12-04 份额 3.629 亿） | 份额规模**交叉核对**，不作吨数来源 |
+
+- 一致性：官方档案与既有核录同日差 ≤0.01 吨（11-16 1046.13/1046.12、11-19 1038.15/1038.14）；1trader 与官方重叠 3 日（12-01/02/03）差 ≤0.01 吨，故其 12-04 值可用。
+- 纪律：`crosscheck_third_party` 独立可测；重叠日超差即整段拒绝；官方不可达时不采用第三方（无法核对）；只取近 40 个已完成日；失败继承旧缓存不写脏值；只抽取吨数序列，不托管完整受许可档案。
+- 结果：六天表 spdr 列 11-27~12-04 六天全满（1027.88 / 1032.44 / 1031.58 / 1029.87 / 1032.72 / 1034.43）；缺失格 18→12。
+- 测试：新增 5 项（档案 XLSX 解析、非 XLSX 拒绝、1trader 表解析、交叉核对超差拒绝、仅接受新日期），**140 项通过**。
+
 重现：`DISABLE_BACKGROUND_REFRESH=1 python3 -m unittest discover -v`。

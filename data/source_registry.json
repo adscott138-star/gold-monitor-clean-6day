@@ -311,6 +311,18 @@
    "url": "https://fsapi.gold.org/api/goldprice/v13/chart/main?period=1y",
    "status": "ok",
    "use": "官方日度LBMA PM定盘价 → 六天表定盘价列（15:00伦敦口径）"
+  },
+  {
+   "name": "1trader.com SPDR 日度持仓（第三方聚合）",
+   "url": "https://1trader.com/en/spdr/",
+   "status": "ok",
+   "use": "官方档案 T+1 未发布日的最近交易日吨数；与官方重叠日核对≤0.05吨才采用"
+  },
+  {
+   "name": "SSGA GLD 发行人页面",
+   "url": "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-shares-gld",
+   "status": "ok",
+   "use": "NAV/份额交叉核对（navhist-us-en-gld.xlsx）；不作吨数来源"
   }
  ]
 }

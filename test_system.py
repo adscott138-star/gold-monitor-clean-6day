@@ -392,6 +392,52 @@ class SpotHistorySourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             spot_history.parse_wgc_price({"chartData": {}})
 
+    def test_parse_spdr_archive_xlsx(self):
+        """官方档案 XLSX：按 `Date` / `Tonnes of Gold` 定位列，排除未完成日与坏行。"""
+        import spdr_hist, io
+        from openpyxl import Workbook
+        wb = Workbook(); ws = wb.active; ws.title = "US GLD Historical Archive"
+        ws.append(["Date", "Closing Price", "Total Ounces of Gold in the Trust", "Tonnes of Gold"])
+        ws.append(["19-Nov-2026", 334.0, 33380000.0, 1038.14])
+        ws.append(["20-Nov-2026", 335.0, 33250000.0, 1034.44])
+        ws.append(["21-Nov-2026", "US Holiday", "US Holiday", "US Holiday"])
+        ws.append(["2099-01-01", 1.0, 1.0, 1.0])
+        buf = io.BytesIO(); wb.save(buf)
+        recs = spdr_hist.parse_archive(buf.getvalue())
+        self.assertEqual([r["date"] for r in recs], ["2026-11-19", "2026-11-20"])
+        self.assertEqual(recs[-1]["value"], 1034.44)
+
+    def test_parse_spdr_archive_rejects_non_xlsx(self):
+        import spdr_hist
+        with self.assertRaises(ValueError):
+            spdr_hist.parse_archive(b"<html>403</html>")
+
+    def test_parse_onetrader_table(self):
+        import spdr_hist
+        html = ('<table><tbody>'
+                '<tr><th scope="row">4 Dec 2026</th><td>1,034.43</td><td>+1.71</td><td>Bought</td></tr>'
+                '<tr><th scope="row">3 Dec 2026</th><td>1,032.72</td><td>+2.85</td><td>Bought</td></tr>'
+                '</tbody></table>')
+        recs = spdr_hist.parse_onetrader(html)
+        self.assertEqual([r["date"] for r in recs], ["2026-12-03", "2026-12-04"])
+        self.assertEqual(recs[-1]["value"], 1034.43)
+
+    def test_spdr_crosscheck_rejects_mismatch(self):
+        """第三方聚合与官方重叠日不一致时整段拒绝，只用官方值（宁缺不脏）。"""
+        import spdr_hist
+        official = [{"date": "2026-12-03", "value": 1032.72}]
+        third = [{"date": "2026-12-03", "value": 1040.0}, {"date": "2026-12-04", "value": 1041.0}]
+        out = spdr_hist.crosscheck_third_party(official, third)
+        self.assertEqual(out["accepted"], [])
+        self.assertEqual(out["info"]["status"], "mismatch")
+
+    def test_spdr_crosscheck_accepts_new_day_only(self):
+        import spdr_hist
+        official = [{"date": "2026-12-03", "value": 1032.72}]
+        third = [{"date": "2026-12-03", "value": 1032.72}, {"date": "2026-12-04", "value": 1034.43}]
+        out = spdr_hist.crosscheck_third_party(official, third)
+        self.assertEqual([x["date"] for x in out["accepted"]], ["2026-12-04"])
+
     def test_merge_spot_fills_only_new_dates(self):
         import historical
         hist = {"records": {"gold": [

@@ -60,7 +60,7 @@ BASIS = {
     "us02y": "东方财富券商日线 secid=171.US2Y（美国2年期国债收益率）；非Treasury官方indicative bid，仅同日期对照",
     "us30y": "东方财富券商日线 secid=171.US30Y（美国30年期国债收益率）；非Treasury官方indicative bid，仅同日期对照",
     "cftc_net": "CFTC官方周报净多（Legacy仅期货088691）；按官方发布日历时刻判定该日17点前已发布的最近一期，周度非每日持仓",
-    "spdr": "SPDR官方档案逐日吨数（静态快照核录）；档案无逐条上线时刻，仅作日度持仓对照，不当作严格时点回测；完整历史再分发须权利方许可",
+    "spdr": "SPDR官方档案逐日吨数（Tonnes of Gold 列，动态抓取；官方T+1未发布的最新一日由1trader聚合补入并标注）；档案无逐条上线时刻，仅作日度持仓对照，不当作严格时点回测；完整历史再分发须权利方许可",
     "brent": "EIA官方Europe Brent现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
     "wti_fut_broker": "新浪财经 CL 日线（WTI期货）交叉核对，期货口径、不冒充现货",
     "brent_fut_broker": "新浪财经 OIL 日线（Brent期货）交叉核对，期货口径、不冒充现货",
@@ -76,7 +76,7 @@ ROW_DEFS = [
     ("tips10", "10年期TIPS实际收益率", 2, "%"),
     ("bei10", "10年期盈亏平衡通胀率", 2, "%"),
     ("dxy", "美元指数 DX 期货（Investing 核录）", 2, ""),
-    ("spdr", "SPDR 官方每日持仓（档案核录）", 2, "吨"),
+    ("spdr", "SPDR GLD 每日持仓（官方档案日度）", 2, "吨"),
     ("cftc_net", "CFTC 净多头（已发布周度值）", 0, "手"),
     ("wti", "WTI 原油现货（EIA 官方日度）", 2, "美元/桶"),
     ("brent", "Brent 原油现货（EIA 官方日度）", 2, "美元/桶"),
@@ -320,6 +320,48 @@ def _merge_verified_evidence(history):
     return history
 
 
+def _merge_spdr_hist(history):
+    """并入 SPDR GLD 官方每日持仓吨数（官方档案 XLSX + 1trader 补 T+1 未发布日）。
+
+    与现货金/期货合并同规则：只补核录覆盖不到的新日期，同日保留核录值
+    （核录与官方档案同日差 ≤0.01 吨，保留核录避免 _dedupe 判冲突）；失败不写脏值。
+    """
+    history = dict(history)
+    history["records"] = {k: list(v) for k, v in (history.get("records") or {}).items() if isinstance(v, list)}
+    history["sources"] = dict(history.get("sources") or {})
+    try:
+        import spdr_hist
+        data = spdr_hist.fetch_spdr_hist(force=False)
+    except Exception as exc:
+        history["sources"]["spdr_hist"] = {"status": "failed", "reason": str(exc)[:160]}
+        return history
+    if data.get("status") not in ("ok", "stale"):
+        history["sources"]["spdr_hist"] = {"status": data.get("status", "failed"),
+                                           "reason": str(data.get("error", ""))[:160]}
+        return history
+    existing = history["records"].setdefault("spdr", [])
+    covered = {_date(r.get("date")) for r in existing if _date(r.get("date"))}
+    max_date = max(covered) if covered else None
+    before = len(existing)
+    added = []
+    for rec in (data.get("records") or []):
+        day = _date(rec.get("date"))
+        if day is None or day in covered or rec.get("value") is None:
+            continue
+        if max_date is not None and day <= max_date:
+            continue  # 核录已覆盖的日期区间不混用动态源
+        existing.append(rec)
+        covered.add(day)
+        added.append(day.isoformat())
+    history["sources"]["spdr_hist"] = {
+        "status": data.get("status"), "asof": data.get("asof"),
+        "captured_at": data.get("captured_at"), "url": data.get("url"),
+        "note": data.get("note"), "added": added,
+        "detail": data.get("sources"), "failed": data.get("failed"),
+    }
+    return history
+
+
 def _merge_comexlive(history):
     """并入 comexlive.org 动态期货历史（COMEX 期金/WTI期/Brent期）。
 
@@ -549,6 +591,7 @@ def _fetch_remote():
         history["sources"][key] = state
     history = _merge_verified_evidence(history)
     history = _merge_spot_history(history)
+    history = _merge_spdr_hist(history)
     history = _merge_comexlive(history)
     history = _merge_broker_hist(history)
     history = _merge_eia_spot(history)

@@ -692,6 +692,12 @@ def fetch_tv_daily_snapshot(force=False):
     return tv_daily_snapshot.fetch_tv_daily_snapshot(force=force)
 
 
+def fetch_spdr_hist(force=False):
+    """SPDR GLD 官方每日持仓吨数（委托 spdr_hist 模块）；供六天表 spdr 列。"""
+    import spdr_hist
+    return spdr_hist.fetch_spdr_hist(force=force)
+
+
 JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "nyfed_rates": fetch_nyfed_rates, "eia_wti": fetch_eia_wti,
         "eia_brent": fetch_eia_brent, "broker_hist": fetch_broker_hist,
@@ -702,6 +708,7 @@ JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "pce_surprise_static": fetch_pce_surprise_static, "fred_static": fetch_fred_static,
         "term_premium_static": fetch_term_premium_static, "comexlive": fetch_comexlive,
         "tradingview_markets": fetch_tradingview_markets, "spot_history": fetch_spot_history,
+        "spdr_hist": fetch_spdr_hist,
         "tv_daily_snapshot": fetch_tv_daily_snapshot}
 
 
