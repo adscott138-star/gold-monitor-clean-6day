@@ -1,310 +1,316 @@
 {
-  "schema": "active_sources_v1",
-  "checked_at": "2026-11-20T16:30:00+08:00",
-  "media": [
-    {
-      "name": "中证网",
-      "domain": "cs.com.cn",
-      "url": "https://www.cs.com.cn/",
-      "role": "中国证券报财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "TradingView",
-      "domain": "tradingview.com",
-      "url": "https://www.tradingview.com/",
-      "role": "行情与技术（采集使用Scanner，不用首页报价）",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "证券时报",
-      "domain": "stcn.com",
-      "url": "https://www.stcn.com/",
-      "role": "财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "第一财经",
-      "domain": "yicai.com",
-      "url": "https://www.yicai.com/",
-      "role": "财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "财联社",
-      "domain": "cls.cn",
-      "url": "https://www.cls.cn/",
-      "role": "财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "金十数据",
-      "domain": "jin10.com",
-      "url": "https://www.jin10.com/",
-      "role": "公开财经页面；失效flash API不恢复",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验",
-      "browser_evidence": {
-        "checked_at": "2026-11-19T03:04:55.352329+00:00",
-        "http_status": 200,
-        "text_length": 1005,
-        "readable_financial_text": true
-      }
-    },
-    {
-      "name": "东方财富",
-      "domain": "eastmoney.com",
-      "url": "https://www.eastmoney.com/",
-      "role": "财经原文与机构观点核验（东财网/期货频道）",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "上海证券报",
-      "domain": "cnstock.com",
-      "url": "https://www.cnstock.com/",
-      "role": "财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "新浪财经",
-      "domain": "sina.com.cn",
-      "url": "https://finance.sina.com.cn/",
-      "role": "财经原文与机构观点核验（含上证报等转载）",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "同花顺",
-      "domain": "10jqka.com.cn",
-      "url": "https://www.10jqka.com.cn/",
-      "role": "财经原文与机构观点核验",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    },
-    {
-      "name": "华尔街见闻",
-      "domain": "wallstreetcn.com",
-      "url": "https://wallstreetcn.com/",
-      "role": "财经原文与机构观点核验（首页为SPA壳，文章页原文可读，已实测WebFetch核验）",
-      "enabled": true,
-      "tier": "P-专业财经",
-      "mode": "公开入口；原文、发布日期和数值须另行核验"
-    }
-  ],
-  "removed": [
-    {
-      "name": "Investing.com历史自动接口",
-      "domain": "investing.com",
-      "url": "https://www.investing.com/currencies/xau-usd-historical-data",
-      "code": "HTTP 403",
-      "note": "移除自动请求与有效来源卡；已经核录的六日证据保留出处，不继续更新。禁用接口数据已由动态源补齐：期货日线(COMEX期金/WTI/Brent+期银/铜/铂/钯/天然气/汽油)由 comexlive.org 补，现货金XAU/USD由新浪财经XAU日线补(同日差±0.06%)，美元指数DXY由东方财富100.UDI补(同日差0~0.15%)；仅USDIDX衍生指标无对应源保持缺失，不伪造",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "Bloomberg",
-      "domain": "bloomberg.com",
-      "url": "https://www.bloomberg.com/markets/commodities",
-      "code": "HTTP 403",
-      "note": "反机器人页面，无可用授权接口；移除有效名单与观点准入",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "Reuters",
-      "domain": "reuters.com",
-      "url": "https://www.reuters.com/markets/",
-      "code": "HTTP 401",
-      "note": "当前入口需要授权且不可读；移除有效名单与观点准入",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "WSJ",
-      "domain": "wsj.com",
-      "url": "https://www.wsj.com/finance",
-      "code": "HTTP 401",
-      "note": "当前入口需要授权且不可读；移除有效名单与观点准入",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "中证网旧财经栏目",
-      "domain": "cs.com.cn",
-      "url": "https://www.cs.com.cn/xwzx/hg/",
-      "code": "HTTP 403",
-      "note": "失效旧入口移除，替换为本次HTTP 200可读首页；不是移除中证网",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "SPDR未授权自动持仓档案",
-      "domain": "spdrgoldshares.com",
-      "url": "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en",
-      "code": "许可未确认",
-      "note": "实时/完整档案自动再分发仍未授权；已改用静态快照仅抓最新研究数值补回指标，不托管历史序列。",
-      "checked_at": "2026-11-19T03:04:55.352329+00:00"
-    },
-    {
-      "name": "FRED fredgraph CSV",
-      "code": "连接被拒/RemoteDisconnected",
-      "note": "FRED CSV直连整体不可达，仍退出自动采集；HY OAS已由维护者网页核录后固化为静态快照补回，其余序列由一手源替代。",
-      "checked_at": "2026-11-19T05:39:47.524711+00:00"
-    },
-    {
-      "name": "CME FedWatch",
-      "code": "HTTP 403",
-      "note": "无授权接口；加息概率无合格来源时保持未知，不伪造概率",
-      "checked_at": "2026-11-19T05:39:47.524711+00:00"
-    }
-  ],
-  "investing_history_auto_enabled": false,
-  "spdr_auto_enabled": true,
-  "policy": "只展示当前可达入口；网站首页有效不等于数值有效。归档出处保留，失效自动任务停止。",
-  "official_sources": [
-    {
-      "name": "NY Fed Markets API",
-      "url": "https://markets.newyorkfed.org/api/rates/secured/sofr/last/5.json",
-      "status": "ok",
-      "use": "SOFR/EFFR/OBFR/TGCR/RRP"
-    },
-    {
-      "name": "Fed PRATES",
-      "url": "https://www.federalreserve.gov/monetarypolicy/prates/PRATES.json",
-      "status": "ok",
-      "use": "IORB与联邦基金目标区间"
-    },
-    {
-      "name": "US Treasury 收益率曲线",
-      "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/",
-      "status": "ok",
-      "use": "名义/实际收益率与BEI"
-    },
-    {
-      "name": "US Treasury Fiscal Data",
-      "url": "https://api.fiscaldata.treasury.gov/",
-      "status": "ok",
-      "use": "债务总额/平均利率派生"
-    },
-    {
-      "name": "BLS Public API",
-      "url": "https://api.bls.gov/publicAPI/",
-      "status": "ok",
-      "use": "CPI/失业率"
-    },
-    {
-      "name": "EIA WTI XLS",
-      "url": "https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls",
-      "status": "ok",
-      "use": "WTI原油日度"
-    },
-    {
-      "name": "LBMA prices",
-      "url": "https://prices.lbma.org.uk/json/today.json",
-      "status": "ok",
-      "use": "最新黄金定盘价"
-    },
-    {
-      "name": "WGC fsapi",
-      "url": "https://fsapi.gold.org/",
-      "status": "ok",
-      "use": "ETF总持仓/现货交叉核对"
-    },
-    {
-      "name": "ECB SDW",
-      "url": "https://data-api.ecb.europa.eu/service/data/EXR/",
-      "status": "ok",
-      "use": "官方汇率交叉核对"
-    },
-    {
-      "name": "CBOE",
-      "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/",
-      "status": "ok",
-      "use": "VIX历史收盘"
-    },
-    {
-      "name": "BEA Personal Income and Outlays",
-      "url": "https://www.bea.gov/data/income-saving/personal-income",
-      "status": "ok",
-      "use": "PCE/核心PCE同比（官方hist.xlsx，链接由发布页动态发现）"
-    },
-    {
-      "name": "Chicago Fed NFCI",
-      "url": "https://api.data.chicagofed.org/NFCI/nfci-data-series-csv.csv",
-      "status": "ok",
-      "use": "全国金融条件指数及Credit/Risk分项（官方周度CSV）"
-    },
-    {
-      "name": "Federal Reserve H.4.1",
-      "url": "https://www.federalreserve.gov/releases/h41/current/h41.htm",
-      "status": "ok",
-      "use": "合并资产负债表总资产（理事会官方发布）"
-    },
-    {
-      "name": "WGC Central Bank Gold Statistics",
-      "url": "https://www.gold.org/goldhub/research/central-banks",
-      "status": "ok",
-      "use": "全球央行月度净购金吨数（依据IMF IFS/央行披露月报）"
-    },
-    {
-      "name": "CBOT ZQ",
-      "url": "https://www.cmegroup.com/markets/interest-rates/cme-fed-funds-futures.html",
-      "status": "ok",
-      "use": "近月联邦基金期货隐含政策利率观察（经TradingView行情，非FedWatch概率）"
-    },
-    {
-      "name": "SPDR 官方持仓档案（静态快照）",
-      "url": "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en",
-      "status": "ok",
-      "use": "GLD持仓吨数与5日变化；静态快照抓取，只取研究所需最新值，不托管受许可约束的历史档案"
-    },
-    {
-      "name": "ICE BofA HY OAS（FRED 静态快照）",
-      "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
-      "status": "ok",
-      "use": "高收益债信用利差；静态快照抓取并存 data/static_snapshot.json，应用不实时连FRED，仅供内部研究"
-    },
-    {
-      "name": "comexlive.org 期货动态历史",
-      "url": "https://comexlive.org/",
-      "status": "ok",
-      "use": "替代 Investing 禁用接口的期货日线：9 个 COMEX/NYMEX 品种（期金/WTI/Brent进六天表，期银/铜/铂/钯/天然气/汽油作补充覆盖）＋实时快照；期货口径不冒充现货金或即期美元指数；不进入评分"
-    },
-    {
-      "name": "TradingView 市场概览目录",
-      "url": "https://www.tradingview.com/markets/",
-      "status": "ok",
-      "use": "官方各资产板块焦点品种目录（品种分类，非报价、无历史日线）；报价仍由 Scanner 提供，本源仅作覆盖披露与映射口径交叉核对，不能按收盘口径补 Investing 禁用的现货金/美元指数历史"
-    },
-    {
-      "name": "新浪财经 XAU 现货金日线",
-      "url": "https://finance.sina.com.cn/",
-      "status": "ok",
-      "use": "替代 Investing 禁用接口的现货金 XAU/USD 日线（GlobalFuturesService symbol=XAU）；与已核录同日收盘差±0.06%，补六天表 gold 列，只补新日期不覆盖同日、不写脏值"
-    },
-    {
-      "name": "东方财富 美元指数日线",
-      "url": "https://quote.eastmoney.com/",
-      "status": "ok",
-      "use": "替代 Investing 禁用接口的美元指数 DXY 日线（push2his secid=100.UDI）；与已核录 DX 期货同日差0~0.15%，即期指数非ICE结算/非USDIDX衍生，补六天表 dxy 列，只补新日期不覆盖同日"
-    },
-    {
-      "name": "TradingView 当日快照归档（国外主流平台）",
-      "url": "https://www.tradingview.com/markets/",
-      "status": "ok",
-      "use": "用户指定国外主流平台；按 UTC 日归档现货金XAU/USD、COMEX期金、DXY、10Y、WTI、Brent 抓取时刻快照，让数据库在日历新一天(如2026-12-03)有可核验记录。明确为抓取快照非收盘价，不进六天表收盘列/七维评分/三值预警；国外主流平台免授权历史日线端点实测全部不可达(Yahoo429/Stooq验证码/Barchart·Investing·goldprice403/FMP·Finnhub·metals.dev需key)，故仅作时点观测，不替代收盘历史"
-    }
-  ]
+ "schema": "active_sources_v1",
+ "checked_at": "2026-11-20T16:30:00+08:00",
+ "media": [
+  {
+   "name": "中证网",
+   "domain": "cs.com.cn",
+   "url": "https://www.cs.com.cn/",
+   "role": "中国证券报财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "TradingView",
+   "domain": "tradingview.com",
+   "url": "https://www.tradingview.com/",
+   "role": "行情与技术（采集使用Scanner，不用首页报价）",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "证券时报",
+   "domain": "stcn.com",
+   "url": "https://www.stcn.com/",
+   "role": "财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "第一财经",
+   "domain": "yicai.com",
+   "url": "https://www.yicai.com/",
+   "role": "财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "财联社",
+   "domain": "cls.cn",
+   "url": "https://www.cls.cn/",
+   "role": "财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "金十数据",
+   "domain": "jin10.com",
+   "url": "https://www.jin10.com/",
+   "role": "公开财经页面；失效flash API不恢复",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验",
+   "browser_evidence": {
+    "checked_at": "2026-11-19T03:04:55.352329+00:00",
+    "http_status": 200,
+    "text_length": 1005,
+    "readable_financial_text": true
+   }
+  },
+  {
+   "name": "东方财富",
+   "domain": "eastmoney.com",
+   "url": "https://www.eastmoney.com/",
+   "role": "财经原文与机构观点核验（东财网/期货频道）",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "上海证券报",
+   "domain": "cnstock.com",
+   "url": "https://www.cnstock.com/",
+   "role": "财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "新浪财经",
+   "domain": "sina.com.cn",
+   "url": "https://finance.sina.com.cn/",
+   "role": "财经原文与机构观点核验（含上证报等转载）",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "同花顺",
+   "domain": "10jqka.com.cn",
+   "url": "https://www.10jqka.com.cn/",
+   "role": "财经原文与机构观点核验",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  },
+  {
+   "name": "华尔街见闻",
+   "domain": "wallstreetcn.com",
+   "url": "https://wallstreetcn.com/",
+   "role": "财经原文与机构观点核验（首页为SPA壳，文章页原文可读，已实测WebFetch核验）",
+   "enabled": true,
+   "tier": "P-专业财经",
+   "mode": "公开入口；原文、发布日期和数值须另行核验"
+  }
+ ],
+ "removed": [
+  {
+   "name": "Investing.com历史自动接口",
+   "domain": "investing.com",
+   "url": "https://www.investing.com/currencies/xau-usd-historical-data",
+   "code": "HTTP 403",
+   "note": "移除自动请求与有效来源卡；已经核录的六日证据保留出处，不继续更新。禁用接口数据已由动态源补齐：期货日线(COMEX期金/WTI/Brent+期银/铜/铂/钯/天然气/汽油)由 comexlive.org 补，现货金XAU/USD由新浪财经XAU日线补(同日差±0.06%)，美元指数DXY由东方财富100.UDI补(同日差0~0.15%)；原USDIDX衍生指数行无合格源、长期整列缺失，已从六天表删除",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "Bloomberg",
+   "domain": "bloomberg.com",
+   "url": "https://www.bloomberg.com/markets/commodities",
+   "code": "HTTP 403",
+   "note": "反机器人页面，无可用授权接口；移除有效名单与观点准入",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "Reuters",
+   "domain": "reuters.com",
+   "url": "https://www.reuters.com/markets/",
+   "code": "HTTP 401",
+   "note": "当前入口需要授权且不可读；移除有效名单与观点准入",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "WSJ",
+   "domain": "wsj.com",
+   "url": "https://www.wsj.com/finance",
+   "code": "HTTP 401",
+   "note": "当前入口需要授权且不可读；移除有效名单与观点准入",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "中证网旧财经栏目",
+   "domain": "cs.com.cn",
+   "url": "https://www.cs.com.cn/xwzx/hg/",
+   "code": "HTTP 403",
+   "note": "失效旧入口移除，替换为本次HTTP 200可读首页；不是移除中证网",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "SPDR未授权自动持仓档案",
+   "domain": "spdrgoldshares.com",
+   "url": "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en",
+   "code": "许可未确认",
+   "note": "实时/完整档案自动再分发仍未授权；已改用静态快照仅抓最新研究数值补回指标，不托管历史序列。",
+   "checked_at": "2026-11-19T03:04:55.352329+00:00"
+  },
+  {
+   "name": "FRED fredgraph CSV",
+   "code": "连接被拒/RemoteDisconnected",
+   "note": "FRED CSV直连整体不可达，仍退出自动采集；HY OAS已由维护者网页核录后固化为静态快照补回，其余序列由一手源替代。",
+   "checked_at": "2026-11-19T05:39:47.524711+00:00"
+  },
+  {
+   "name": "CME FedWatch",
+   "code": "HTTP 403",
+   "note": "无授权接口；加息概率无合格来源时保持未知，不伪造概率",
+   "checked_at": "2026-11-19T05:39:47.524711+00:00"
+  }
+ ],
+ "investing_history_auto_enabled": false,
+ "spdr_auto_enabled": true,
+ "policy": "只展示当前可达入口；网站首页有效不等于数值有效。归档出处保留，失效自动任务停止。",
+ "official_sources": [
+  {
+   "name": "NY Fed Markets API",
+   "url": "https://markets.newyorkfed.org/api/rates/secured/sofr/last/5.json",
+   "status": "ok",
+   "use": "SOFR/EFFR/OBFR/TGCR/RRP"
+  },
+  {
+   "name": "Fed PRATES",
+   "url": "https://www.federalreserve.gov/monetarypolicy/prates/PRATES.json",
+   "status": "ok",
+   "use": "IORB与联邦基金目标区间"
+  },
+  {
+   "name": "US Treasury 收益率曲线",
+   "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/",
+   "status": "ok",
+   "use": "名义/实际收益率与BEI"
+  },
+  {
+   "name": "US Treasury Fiscal Data",
+   "url": "https://api.fiscaldata.treasury.gov/",
+   "status": "ok",
+   "use": "债务总额/平均利率派生"
+  },
+  {
+   "name": "BLS Public API",
+   "url": "https://api.bls.gov/publicAPI/",
+   "status": "ok",
+   "use": "CPI/失业率"
+  },
+  {
+   "name": "EIA WTI XLS",
+   "url": "https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls",
+   "status": "ok",
+   "use": "WTI原油日度"
+  },
+  {
+   "name": "LBMA prices",
+   "url": "https://prices.lbma.org.uk/json/today.json",
+   "status": "ok",
+   "use": "最新黄金定盘价"
+  },
+  {
+   "name": "WGC fsapi",
+   "url": "https://fsapi.gold.org/",
+   "status": "ok",
+   "use": "ETF总持仓/现货交叉核对/日度LBMA PM定盘价"
+  },
+  {
+   "name": "ECB SDW",
+   "url": "https://data-api.ecb.europa.eu/service/data/EXR/",
+   "status": "ok",
+   "use": "官方汇率交叉核对"
+  },
+  {
+   "name": "CBOE",
+   "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/",
+   "status": "ok",
+   "use": "VIX历史收盘"
+  },
+  {
+   "name": "BEA Personal Income and Outlays",
+   "url": "https://www.bea.gov/data/income-saving/personal-income",
+   "status": "ok",
+   "use": "PCE/核心PCE同比（官方hist.xlsx，链接由发布页动态发现）"
+  },
+  {
+   "name": "Chicago Fed NFCI",
+   "url": "https://api.data.chicagofed.org/NFCI/nfci-data-series-csv.csv",
+   "status": "ok",
+   "use": "全国金融条件指数及Credit/Risk分项（官方周度CSV）"
+  },
+  {
+   "name": "Federal Reserve H.4.1",
+   "url": "https://www.federalreserve.gov/releases/h41/current/h41.htm",
+   "status": "ok",
+   "use": "合并资产负债表总资产（理事会官方发布）"
+  },
+  {
+   "name": "WGC Central Bank Gold Statistics",
+   "url": "https://www.gold.org/goldhub/research/central-banks",
+   "status": "ok",
+   "use": "全球央行月度净购金吨数（依据IMF IFS/央行披露月报）"
+  },
+  {
+   "name": "CBOT ZQ",
+   "url": "https://www.cmegroup.com/markets/interest-rates/cme-fed-funds-futures.html",
+   "status": "ok",
+   "use": "近月联邦基金期货隐含政策利率观察（经TradingView行情，非FedWatch概率）"
+  },
+  {
+   "name": "SPDR 官方持仓档案（静态快照）",
+   "url": "https://api.spdrgoldshares.com/api/v1/historical-archive?product=gld&exchange=NYSE&lang=en",
+   "status": "ok",
+   "use": "GLD持仓吨数与5日变化；静态快照抓取，只取研究所需最新值，不托管受许可约束的历史档案"
+  },
+  {
+   "name": "ICE BofA HY OAS（FRED 静态快照）",
+   "url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+   "status": "ok",
+   "use": "高收益债信用利差；静态快照抓取并存 data/static_snapshot.json，应用不实时连FRED，仅供内部研究"
+  },
+  {
+   "name": "comexlive.org 期货动态历史",
+   "url": "https://comexlive.org/",
+   "status": "ok",
+   "use": "替代 Investing 禁用接口的期货日线：9 个 COMEX/NYMEX 品种（期金/WTI/Brent进六天表，期银/铜/铂/钯/天然气/汽油作补充覆盖）＋实时快照；期货口径不冒充现货金或即期美元指数；不进入评分"
+  },
+  {
+   "name": "TradingView 市场概览目录",
+   "url": "https://www.tradingview.com/markets/",
+   "status": "ok",
+   "use": "官方各资产板块焦点品种目录（品种分类，非报价、无历史日线）；报价仍由 Scanner 提供，本源仅作覆盖披露与映射口径交叉核对，不能按收盘口径补 Investing 禁用的现货金/美元指数历史"
+  },
+  {
+   "name": "新浪财经 XAU 现货金日线",
+   "url": "https://finance.sina.com.cn/",
+   "status": "ok",
+   "use": "替代 Investing 禁用接口的现货金 XAU/USD 日线（GlobalFuturesService symbol=XAU）；与已核录同日收盘差±0.06%，补六天表 gold 列，只补新日期不覆盖同日、不写脏值"
+  },
+  {
+   "name": "东方财富 美元指数日线",
+   "url": "https://quote.eastmoney.com/",
+   "status": "ok",
+   "use": "替代 Investing 禁用接口的美元指数 DXY 日线（push2his secid=100.UDI）；与已核录 DX 期货同日差0~0.15%，即期指数非ICE结算/非USDIDX衍生，补六天表 dxy 列，只补新日期不覆盖同日"
+  },
+  {
+   "name": "TradingView 当日快照归档（国外主流平台）",
+   "url": "https://www.tradingview.com/markets/",
+   "status": "ok",
+   "use": "用户指定国外主流平台；按 UTC 日归档现货金XAU/USD、COMEX期金、DXY、10Y、WTI、Brent 抓取时刻快照，让数据库在日历新一天(如2026-12-03)有可核验记录。明确为抓取快照非收盘价，不进六天表收盘列/七维评分/三值预警；国外主流平台免授权历史日线端点实测全部不可达(Yahoo429/Stooq验证码/Barchart·Investing·goldprice403/FMP·Finnhub·metals.dev需key)，故仅作时点观测，不替代收盘历史"
+  },
+  {
+   "name": "WGC 日度LBMA定盘价",
+   "url": "https://fsapi.gold.org/api/goldprice/v13/chart/main?period=1y",
+   "status": "ok",
+   "use": "官方日度LBMA PM定盘价 → 六天表定盘价列（15:00伦敦口径）"
+  }
+ ]
 }

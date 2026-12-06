@@ -262,4 +262,17 @@ SOFR 3.92 / EFFR 3.88 / IORB 3.90 / RRP 0.405十亿 / 非农 159293千人 / 广�
 - ICE/SPDR 权利方数据仅供内部研究摘要，不托管历史、不对外再分发。
 - 失效源不回流；模型为局部研究评分，非完整实时交易系统。本版已同步线上，原分享链接不变。
 
+
+## 增量变更：删除 USDIDX 衍生指数、新增 WGC 官方日度定盘价（2026-12-06）
+
+| 项 | 处理 | 证据 |
+|---|---|---|
+| `usdidx`「Investing USDIDX（衍生指数）」 | **删除**：ROW_DEFS/BASIS/`_source`/六天表投影/monitoring B5·R3 回退/旧缓存残留/前端口径与来源卡 | 该行自始无合格源（Investing 衍生页 403、无其他机构发布同口径），六天窗口长期整列 `missing`；保留只会被误读为"抓取失败" |
+| 世界黄金协会 WGC 日度定盘价 | **新增**为数据源与六天表一列 `wgc_gold`「LBMA 黄金定盘价 PM（WGC 官方日度）」 | `https://fsapi.gold.org/api/goldprice/v13/chart/main?period=1y` 实测 HTTP 200、252 个逐日点（2025-12-04~2026-12-04），字段 `lbma_pm_usd`＝毫秒时间戳＋美元/盎司 |
+
+- 解析纪律：`parse_wgc_price` 按日去重（同日取后者）、排除当日与未来日（防前视）、非数值丢弃；抓取失败继承旧缓存并标 `stale`，不写脏值。
+- 口径纪律：现货金 XAU/USD（新浪，连续报价）／COMEX 期金（comexlive，期货收盘）／LBMA PM（WGC，15:00 伦敦官方基准）三列**互不冒充**；定盘价不是纽约 17:00 收盘。
+- 结果：六天表 11-27~12-04 定盘价六天全满（3634.50 / 3653.20 / 3631.70 / 3656.25 / 3765.05 / 3725.60），行数 16 不变（删 1 增 1），无 `usdidx` 行、无 undefined/NaN 脏值。
+- 测试：新增 `test_usdidx_row_removed_and_wgc_row_present`、`test_parse_wgc_price`、`test_parse_wgc_price_empty_raises`，并把原 `test_dxy_history_falls_back_to_usdidx` 改为 `test_dxy_history_uses_dxy_key`；**135 项通过**。
+
 重现：`DISABLE_BACKGROUND_REFRESH=1 python3 -m unittest discover -v`。

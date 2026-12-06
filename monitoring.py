@@ -351,9 +351,9 @@ def build_alerts(i,quality,raw):
     add("B4","EMA20两次收盘确认","price",i.get("gold"),">",i.get("ema20"),"美元",
         f"连续2个已完成日收盘高于各自EMA20（预热{ema_warm}日；设计60日），盘中站上仅观察{gold_note}",
         all(above[-2:]) if len(above)>=2 else None,("gold",),reason_override=b4_reason)
-    # 历史序列的美元指数键为 usdidx（Investing USDIDX 衍生指数，非 ICE DXY）；
-    # 早期版本误用 'dxy'（仅实时指标键），导致 B5/R3 恒为 unknown。此处优先 dxy、回退 usdidx。
-    dx = history_series(raw,"dxy") or history_series(raw,"usdidx")
+    # 历史序列的美元指数键为 dxy（DX 期货核录 + 东财即期 DXY 补齐）。
+    # 原 usdidx 衍生指数行已删除（无合格源、长期整列缺失），不再作回退，避免用死键掩盖缺数。
+    dx = history_series(raw,"dxy")
     dm=(dx[-1]["value"]/dx[-6]["value"]-1)*100 if len(dx)>=6 else None
     add("B5","美元水平与动量转弱","fx",i.get("dxy"),"<",101,"点","DXY低于101并较5交易日前下跌至少0.5%；不能只盯固定水平",
         i["dxy"]<101 and dm<=-.5 if i.get("dxy") is not None and dm is not None else None,("dxy",))

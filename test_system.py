@@ -369,6 +369,29 @@ class SpotHistorySourceTests(unittest.TestCase):
         self.assertEqual(recs[-1]["open"], 103.5)
         self.assertEqual(recs[-1]["high"], 104.2)
 
+    def test_parse_wgc_price(self):
+        """WGC chart/main：毫秒时间戳 + lbma_pm_usd 两列，只保留已完成日并按日去重。"""
+        import spot_history, datetime
+        def ms(day):
+            return int(datetime.datetime.strptime(day, "%Y-%m-%d")
+                       .replace(tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        payload = {"chartData": {"period": "1y", "lbma_pm_usd": [
+            [ms("2026-11-19"), 3620.5],
+            [ms("2026-11-20"), 3661.25],
+            [ms("2026-11-20"), 3662.0],   # 同日重复 -> 后者为准
+            [ms("2099-01-01"), 9999.0],   # 未完成日/未来日 -> 排除
+            [ms("2026-11-21"), None],     # 非数值 -> 排除
+        ]}}
+        recs = spot_history.parse_wgc_price(payload)
+        self.assertEqual([r["date"] for r in recs], ["2026-11-19", "2026-11-20"])
+        self.assertEqual(recs[-1]["value"], 3662.0)
+        self.assertTrue(recs[-1]["completed"])
+
+    def test_parse_wgc_price_empty_raises(self):
+        import spot_history
+        with self.assertRaises(ValueError):
+            spot_history.parse_wgc_price({"chartData": {}})
+
     def test_merge_spot_fills_only_new_dates(self):
         import historical
         hist = {"records": {"gold": [
@@ -498,16 +521,25 @@ class AlertTests(unittest.TestCase):
         self.assertIsNotNone(s['fired'])
         self.assertIn('前3周',s['desc'])
 
-    def test_dxy_history_falls_back_to_usdidx(self):
-        """B5/R3 动量：历史键 dxy 缺失时回退 usdidx，不再恒为 unknown。"""
+    def test_dxy_history_uses_dxy_key(self):
+        """B5/R3 动量：历史键 dxy 直接可用（USDIDX 衍生行已删除，不再回退死键）。"""
         seq=[{"date":f"2026-11-{1+i:02d}","asof":f"2026-11-{1+i:02d}",
               "value":100.0+i*0.5,"status":"ok"} for i in range(6)]
         def fake(raw,key):
-            return seq if key=="usdidx" else []
+            return seq if key=="dxy" else []
         with patch.object(monitoring,'history_series',side_effect=fake):
             a=monitoring.build_alerts({'dxy':103.0},{},{})
         self.assertNotEqual(next(x for x in a['signals'] if x['id']=='B5')['status'],'unknown')
         self.assertNotEqual(next(x for x in a['signals'] if x['id']=='R3')['status'],'unknown')
+
+    def test_usdidx_row_removed_and_wgc_row_present(self):
+        """六天表：删除 USDIDX 衍生指数行，新增 WGC 官方 LBMA PM 定盘价行。"""
+        import historical
+        keys=[k for k,_,_,_ in historical.ROW_DEFS]
+        self.assertNotIn('usdidx',keys)
+        self.assertIn('wgc_gold',keys)
+        self.assertIn('wgc_gold',historical.BASIS)
+        self.assertNotIn('usdidx',historical.BASIS)
 
 
 class CacheTests(unittest.TestCase):

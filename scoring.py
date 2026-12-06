@@ -576,9 +576,9 @@ def build_all(raw):
     hist_src = {
         "status": "ok" if hist.get("status") == "ok" and len(hist_records.get("gold") or []) >= 21 else "partial",
         "asof": (hist_records.get("gold") or [{}])[-1].get("date") if hist_records.get("gold") else None,
-        "source": "Investing.com XAU/USD 与 USDIDX 源页核录（人工静态核录，非自动在线）",
+        "source": "Investing.com XAU/USD 源页核录 + 新浪XAU/东财DXY动态补齐（非自动在线接口）",
         "url": "https://www.investing.com/currencies/xau-usd-historical-data",
-        "note": f"黄金{len(hist_records.get('gold') or [])}日/美元{len(hist_records.get('usdidx') or [])}日已完成交易日OHLC核录；供EMA20/前20日低点/周线/美元动量判定；供应商日界未核验。",
+        "note": f"黄金{len(hist_records.get('gold') or [])}日/美元{len(hist_records.get('dxy') or [])}日已完成交易日日线；供EMA20/前20日低点/周线/美元动量判定；供应商日界未核验。",
     }
     pboc=(mv.get("pboc_gold_reserve") or {})
     pboc_src={
@@ -608,7 +608,10 @@ def build_all(raw):
         "EIA官方WTI现货日度；未发布日保持缺失、不用期货冒充")
     hist_dxy_src = _hist_src("dxy", 20, "Investing.com US Dollar Index Futures(DX·ICE)源页核录",
         "https://www.investing.com/currencies/us-dollar-index-historical-data",
-        "美元指数期货连续、非即期DXY基准；与USDIDX衍生分列")
+        "美元指数期货连续、非即期DXY基准；即期口径另由东财100.UDI补齐")
+    hist_wgc_src = _hist_src("wgc_gold", 20, "世界黄金协会 WGC · fsapi 官方日度 LBMA PM 定盘价",
+        "https://www.gold.org/goldhub/data/gold-prices",
+        "15:00伦敦PM定盘价，官方基准价；非纽约17点收盘、非现货连续报价，与现货/期货分列")
     hist_wti_fut_src = _hist_src("wti_fut", 20, "Investing.com WTI Crude Oil Futures(CL·CME)源页核录",
         "https://www.investing.com/commodities/crude-oil-historical-data",
         "WTI期货连续、与EIA现货分列，口径不混")
@@ -622,7 +625,7 @@ def build_all(raw):
             "policy":raw.get("policy",{}),"sources":dict({k:raw.get(k,{}) for k in ["tv","fred","cftc","ust","usty","bls","manual","media","policy","spdr"]},
              **{"src_"+k:v for k,v in (raw.get("extra") or {}).items() if isinstance(v,dict)},
              src_history_gold=hist_src,src_pboc_gold=pboc_src,
-             src_history_comex=hist_comex_src,src_history_spdr=hist_spdr_src,
+             src_history_comex=hist_comex_src,src_history_wgc=hist_wgc_src,src_history_spdr=hist_spdr_src,
              src_history_cftc=hist_cftc_src,src_history_brent=hist_brent_src,
              src_history_wti=hist_wti_src,src_history_dxy=hist_dxy_src,
              src_history_wti_fut=hist_wti_fut_src,src_history_brent_fut=hist_brent_fut_src),

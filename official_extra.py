@@ -664,7 +664,7 @@ def fetch_tradingview_markets(force=False):
 
 
 def fetch_spot_history(force=False):
-    """现货金 XAU/USD（新浪）与美元指数 DXY（东财）动态日线（委托 spot_history 模块）。
+    """现货金 XAU/USD（新浪）、美元指数 DXY（东财）与 WGC 日度定盘价（委托 spot_history 模块）。
 
     替代 Investing 禁用接口的 gold/dxy 两列；只补核录未覆盖的新日期，不覆盖同日、不写脏值。
     """

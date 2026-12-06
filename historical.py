@@ -49,8 +49,8 @@ SPDR_URL = "https://www.spdrgoldshares.com/usa/gld/"
 BASIS = {
     "gold": "Investing XAU/USD 同日期历史 Price/Close；供应商日界/收盘时刻未核验，非承诺纽约17点价格",
     "comex": "Investing Gold Futures 同日期历史 Price/Close；合约/换月及结算口径以源页为准，非纽约17点同步报价",
-    "dxy": "Investing US Dollar Index Futures(DX·ICE)期货连续同日期收盘；非ICE官方即期DXY基准、非USDIDX衍生指标；期货口径，日界未核验",
-    "usdidx": "Investing USDIDX衍生美元指数日Price；非ICE官方DXY，日界未核验",
+    "dxy": "Investing US Dollar Index Futures(DX·ICE)期货连续同日期收盘；非ICE官方即期DXY基准；期货口径，日界未核验",
+    "wgc_gold": "WGC 官方日度 LBMA PM 定盘价（15:00伦敦）；官方基准价，非纽约17点收盘、非现货连续报价，与现货/期货分列",
     "wti_fut": "Investing WTI Crude Oil Futures(CL·CME)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验",
     "brent_fut": "Investing Brent Oil Futures(LCO·ICE)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验",
     "wti": "EIA官方Cushing WTI现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
@@ -69,13 +69,13 @@ BASIS = {
 ROW_DEFS = [
     ("gold", "现货金 XAU/USD", 2, "美元/盎司"),
     ("comex", "COMEX 黄金期货（源页口径）", 2, "美元/盎司"),
+    ("wgc_gold", "LBMA 黄金定盘价 PM（WGC 官方日度）", 2, "美元/盎司"),
     ("us02y", "2年期美债收益率（东财券商）", 3, "%"),
     ("us10y", "10年期美债收益率", 3, "%"),
     ("us30y", "30年期美债收益率（东财券商）", 3, "%"),
     ("tips10", "10年期TIPS实际收益率", 2, "%"),
     ("bei10", "10年期盈亏平衡通胀率", 2, "%"),
     ("dxy", "美元指数 DX 期货（Investing 核录）", 2, ""),
-    ("usdidx", "Investing USDIDX（衍生指数）", 2, ""),
     ("spdr", "SPDR 官方每日持仓（档案核录）", 2, "吨"),
     ("cftc_net", "CFTC 净多头（已发布周度值）", 0, "手"),
     ("wti", "WTI 原油现货（EIA 官方日度）", 2, "美元/桶"),
@@ -638,8 +638,8 @@ def _calendar_dates(history, now):
 
 def _source(key, history):
     src = (history.get("sources") or {}).get(key) or {}
-    if key=="usdidx":
-        default_source,default_url="Investing.com 衍生美元指数",URLS["dxy"]
+    if key == "wgc_gold":
+        default_source, default_url = "世界黄金协会 WGC · 官方日度 LBMA PM 定盘价", "https://www.gold.org/goldhub/data/gold-prices"
     elif key in URLS:
         default_source, default_url = "Investing.com 历史数据", URLS[key]
     elif key in ("us02y", "us30y"):
@@ -751,6 +751,8 @@ def build_compare(raw, now=None):
     history = raw.get("history") or _empty_history()
     history = dict(history) if isinstance(history, dict) else _empty_history()
     normalized = {k: list(v) for k, v in (history.get("records") or {}).items() if isinstance(v, list)}
+    # USDIDX 衍生指数行已删除（无合格源、长期整列缺失）；旧缓存残留不再进入投影。
+    normalized.pop("usdidx", None)
     for rec in (raw.get("usty") or {}).get("history", []) or []:
         if not isinstance(rec, dict) or _date(rec.get("date")) is None:
             continue
@@ -785,7 +787,7 @@ def build_compare(raw, now=None):
         row = {"date": day, "tag": "已完成日" if calendar["by_date"][day] == "verified" else "已过17点·日历待核验",
                "completed": True, "calendar_verified": calendar["by_date"][day] == "verified",
                "cutoff": cutoff, "metadata": {}, "deltas": {}, "colors": {}}
-        for key in ("gold", "comex", "dxy", "usdidx", "us02y", "us10y", "us30y", "tips10"):
+        for key in ("gold", "comex", "wgc_gold", "dxy", "us02y", "us10y", "us30y", "tips10"):
             row[key], row["metadata"][key] = _daily_cell(key, day, lookup.get(key, {}), history)
         if row["us10y"] is not None and row["tips10"] is not None:
             row["bei10"] = round(row["us10y"] - row["tips10"], 6)
@@ -840,7 +842,7 @@ def build_compare(raw, now=None):
              "color_basis": "numeric_change", "close_basis": BASIS[k]}
             for k, label, dp, unit in ROW_DEFS]
     note = ("严格按纽约17点筛选已完成日期，不含盘中或旧版快照。" + calendar["reason"] +
-            "；11/11仅美债休市，黄金日期保留。Treasury约15:30曲线与黄金源页日收不同步；缺值不补。美元指数用Investing DX期货核录(非即期基准、与USDIDX衍生分列)；原油现货取EIA官方、未发布日缺值，WTI/Brent期货另以Investing核录单列，现货与期货口径不混；历史评分不回算；涨红跌绿仅表示数值变化。")
+            "；11/11仅美债休市，黄金日期保留。Treasury约15:30曲线与黄金源页日收不同步；缺值不补。美元指数用Investing DX期货核录＋东财即期DXY补齐(非ICE官方基准)；黄金另列WGC官方LBMA PM定盘价(15:00伦敦口径、非17点收盘)作官方基准对照；原油现货取EIA官方、未发布日缺值，WTI/Brent期货另以Investing核录单列，现货与期货口径不混；历史评分不回算；涨红跌绿仅表示数值变化。")
     return {"schema": SCHEMA, "rows": rows, "baselines": baselines, "dates": dates,
             "policy": policy, "quality": quality, "sources": history.get("sources", {}),
             "note": note, "compare_note": note, "asof": dates[-1] if dates else None}
