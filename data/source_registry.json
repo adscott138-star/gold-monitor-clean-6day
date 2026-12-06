@@ -286,7 +286,7 @@
    "name": "TradingView 市场概览目录",
    "url": "https://www.tradingview.com/markets/",
    "status": "ok",
-   "use": "官方各资产板块焦点品种目录（品种分类，非报价、无历史日线）；报价仍由 Scanner 提供，本源仅作覆盖披露与映射口径交叉核对，不能按收盘口径补 Investing 禁用的现货金/美元指数历史"
+   "use": "官方各资产板块焦点品种目录（品种分类，非报价）；报价与最近 3 根日线由 Scanner 提供，本源仅作覆盖披露与映射口径交叉核对"
   },
   {
    "name": "新浪财经 XAU 现货金日线",
@@ -304,7 +304,7 @@
    "name": "TradingView 当日快照归档（国外主流平台）",
    "url": "https://www.tradingview.com/markets/",
    "status": "ok",
-   "use": "用户指定国外主流平台；按 UTC 日归档现货金XAU/USD、COMEX期金、DXY、10Y、WTI、Brent 抓取时刻快照，让数据库在日历新一天(如2026-12-03)有可核验记录。明确为抓取快照非收盘价，不进六天表收盘列/七维评分/三值预警；国外主流平台免授权历史日线端点实测全部不可达(Yahoo429/Stooq验证码/Barchart·Investing·goldprice403/FMP·Finnhub·metals.dev需key)，故仅作时点观测，不替代收盘历史"
+   "use": "用户指定国外主流平台；按 UTC 日归档现货金XAU/USD、COMEX期金、DXY、10Y、WTI、Brent 抓取时刻快照，让数据库在日历新一天(如2026-12-03)有可核验记录。明确为抓取快照非收盘价，不进六天表收盘列/七维评分/三值预警。2026-12-06 起另经 Scanner close[0..2] 取最近 3 根日线收盘作六天表兜底（见「TradingView Scanner 日线兜底」）；完整日线端点(data.tradingview.com/history)在本环境 TLS 握手被截断，不可用"
   },
   {
    "name": "WGC 日度LBMA定盘价",
@@ -323,6 +323,12 @@
    "url": "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-shares-gld",
    "status": "ok",
    "use": "NAV/份额交叉核对（navhist-us-en-gld.xlsx）；不作吨数来源"
+  },
+  {
+   "name": "TradingView Scanner 日线兜底",
+   "url": "https://scanner.tradingview.com/global/scan",
+   "status": "ok",
+   "use": "POST 批量报价，字段 close/close[1]/close[2] 给最近 3 根日线 bar 收盘（close[3] 及更早恒为 null）。TVC:DXY（即期指数）、TVC:US02Y/US10Y/US30Y（美债收益率）补东财 push2his 断连的最新 1~2 日；NYMEX:CL1!/ICEEUR:BRN1! 期货仅作 wti_fut/brent_fut 交叉核对，不进 EIA 现货列；日期由 TVC:GOLD 与本地已完成日 gold 序列锚定（盘中自动前移一位防前视），同日先核对(收益率≤0.02pp/指数≤0.15%)才写入"
   }
  ]
 }

@@ -85,6 +85,7 @@ node --check static/app.js
 - EMA20 用 24 日真实序列预热（20 日周期数学上已充分收敛），周线用 4 个已核录周五取前 3 周比较；两者都在信号说明中标注「观察级·低于60日/5周设计值」，不伪造价格、不隐藏数据深度限制。美元动量历史键已统一为 `dxy`；原 `usdidx` 回退已随该行删除一并移除（避免死键掩盖缺数）。
 - 历史评分没有当日完整输入和版本档案，保持未记录，不用今天的数据事后回算。
 - 未来跨过新日期后，核录档案不会虚构新一天价格。当前窗口会滚动，新日缺证据就留空；授权日线数据和完整黄金节假日日历仍需后续接入。
+21. 按用户要求用 TradingView 补美元/美债/原油缺失数据。实测 `POST https://scanner.tradingview.com/global/scan` 的字段 `close`/`close[1]`/`close[2]` 分别返回最近 3 根日线 bar 收盘，`close[3]` 及更早恒为 null —— 即**只能覆盖最近 3 个交易日**；完整日线端点 `data.tradingview.com/history` 在本环境 TLS 握手被截断、不可用，不做任何猜测。新建 `tv_hist.py`：以 `TVC:GOLD` 作日历锚，与本地已完成日 gold 序列逐偏移比对（相对差 ≤0.3%）求出「偏移 0 对应哪个已完成交易日」，再套用到 `TVC:DXY`/`TVC:US02Y`/`TVC:US10Y`/`TVC:US30Y`；锚定不唯一或不成立时**整批拒绝**，盘中运行时偏移 0 是未完成 bar，自动整体前移一位（防前视，已有测试覆盖）。纪律：只补本地不存在的日期，同日先核对（收益率 ≤0.02pp、指数 ≤0.15%）才写入，超差记 conflict 并拒写，不覆盖核录/东财值。结果：dxy 与 us30y 的 12-03/12-04 由整列空值补齐（dxy 105.052 / 104.945；us30y 5.428 / 5.373），六天表缺失格 **12 → 8**（余下 6 格为 EIA 自 12-02 起未发布的 WTI/Brent 现货、2 格为 12-04 的 tips10/bei10）。同日核对同时验证了口径：us10y 差 ≤0.013pp、us02y 差 ≤0.006pp、dxy 12-02 差 0.008，说明 TradingView 与东财同族。**结构性不可补**（已在 `tv_hist.NOT_COVERED` 与前端来源卡显式披露）：TradingView 只有 WTI/Brent **期货**（`NYMEX:CL1!`/`ICEEUR:BRN1!`，delayed 600s），无 EIA 现货 FOB 口径，按既有纪律不用期货冒充现货，仅作 `wti_fut`/`brent_fut` 交叉核对；无 10 年期 TIPS 实际收益率序列（`FRED:DFII10`、`TVC:US10YTIPS` 等候选均 `symbol_not_exists`），故 tips10 与派生的 bei10 缺口保持缺失。`historical._merge_tv_hist` 在东财之后运行（东财优先，TV 只补东财补不上的），补入成功且上游处于 failed 时把 status 抬为 ok 并保留 `upstream_status`；`official_extra.JOBS` 注册 `tv_hist`。新增 10 项离线测试，**150 项通过**。
 
 ## 信号与执行
 

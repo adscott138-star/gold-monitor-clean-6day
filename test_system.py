@@ -466,6 +466,91 @@ class SpotHistorySourceTests(unittest.TestCase):
         self.assertEqual(merged["sources"]["spot_history"]["added"]["gold"], 1)
 
 
+class TvHistSourceTests(unittest.TestCase):
+    """TradingView Scanner 最近 3 根日线的日期锚定与同日核对（离线）。"""
+
+    GOLD = [("2026-12-02", 3660.58), ("2026-12-03", 3733.27), ("2026-12-04", 3794.92)]
+
+    def test_parse_scan_keeps_none_offsets(self):
+        import tv_hist
+        payload = {"data": [
+            {"s": "TVC:DXY", "d": [104.945, 105.052, None, "U.S. Dollar Currency Index", "streaming"]},
+            {"s": "TVC:US30Y", "d": [5.373, 5.428, 5.411, "30Y", "streaming"]},
+        ]}
+        out = tv_hist.parse_scan(payload)
+        self.assertEqual(out["TVC:DXY"], [104.945, 105.052, None])
+        self.assertEqual(out["TVC:US30Y"], [5.373, 5.428, 5.411])
+
+    def test_parse_scan_empty_raises(self):
+        import tv_hist
+        with self.assertRaises(ValueError):
+            tv_hist.parse_scan({"data": []})
+
+    def test_align_offsets_closed_market(self):
+        """收盘后：偏移 0 就是本地最后一个已完成交易日。"""
+        import tv_hist
+        out = tv_hist.align_offsets([3795.04, 3733.64, 3660.5], self.GOLD)
+        self.assertEqual(out["status"], "ok")
+        self.assertEqual(out["shift"], 0)
+
+    def test_align_offsets_intraday_shifts_by_one(self):
+        """盘中：偏移 0 是未完成 bar，必须整体前移一位（防前视）。"""
+        import tv_hist
+        out = tv_hist.align_offsets([3810.0, 3795.04, 3733.64], self.GOLD)
+        self.assertEqual(out["status"], "ok")
+        self.assertEqual(out["shift"], 1)
+
+    def test_align_offsets_misaligned_rejects(self):
+        import tv_hist
+        out = tv_hist.align_offsets([100.0, 200.0, 300.0], self.GOLD)
+        self.assertEqual(out["status"], "misaligned")
+        self.assertNotIn("shift", out)
+
+    def test_align_offsets_insufficient_local_history(self):
+        import tv_hist
+        out = tv_hist.align_offsets([3795.04, 3733.64], self.GOLD[-1:])
+        self.assertEqual(out["status"], "insufficient_anchor")
+
+    def test_offset_dates_drops_intraday_bar(self):
+        import tv_hist
+        dates = [d for d, _ in self.GOLD]
+        self.assertEqual(tv_hist.offset_dates(0, dates), {0: "2026-12-04", 1: "2026-12-03", 2: "2026-12-02"})
+        # shift=1（盘中）：偏移 0 是未完成 bar，直接丢弃；偏移 1/2 才映射到已完成日
+        self.assertEqual(tv_hist.offset_dates(1, dates), {1: "2026-12-04", 2: "2026-12-03"})
+
+    def test_same_day_tolerance_by_kind(self):
+        import tv_hist
+        yield_spec = tv_hist.SPECS["us30y"]
+        self.assertTrue(tv_hist.compare_same_day(yield_spec, 5.411, 5.4076)[0])
+        self.assertFalse(tv_hist.compare_same_day(yield_spec, 5.50, 5.4076)[0])
+        index_spec = tv_hist.SPECS["dxy"]
+        self.assertTrue(tv_hist.compare_same_day(index_spec, 104.842, 104.85)[0])
+        self.assertFalse(tv_hist.compare_same_day(index_spec, 106.0, 104.85)[0])
+
+    def test_build_records_marks_new_and_conflict(self):
+        import tv_hist
+        spec = tv_hist.SPECS["us30y"]
+        dates = [d for d, _ in self.GOLD]
+        existing = {"2026-12-02": 5.4076, "2026-12-03": 5.50}   # 12-03 与 TV 冲突
+        recs, conflicts, skipped = tv_hist.build_records(
+            spec, [5.373, 5.428, 5.411], 0, dates, existing)
+        # 12-04 为新增；12-02 同日一致（保留但不覆盖）；12-03 冲突被剔除
+        self.assertEqual([r["date"] for r in recs], ["2026-12-04", "2026-12-02"])
+        self.assertTrue(recs[0]["is_new"])
+        self.assertFalse(recs[1]["is_new"])
+        self.assertEqual([c["date"] for c in conflicts], ["2026-12-03"])
+        self.assertEqual(skipped, [])
+
+    def test_not_covered_documents_gaps(self):
+        """结构性无法覆盖的列必须显式披露，不能静默留空。"""
+        import tv_hist
+        for key in ("wti", "brent", "tips10", "bei10"):
+            self.assertIn(key, tv_hist.NOT_COVERED)
+        # 期货标的只作交叉核对，绝不进现货列
+        self.assertTrue(tv_hist.SPECS["wti_fut"].get("crosscheck_only"))
+        self.assertTrue(tv_hist.SPECS["brent_fut"].get("crosscheck_only"))
+
+
 class TvDailySnapshotSourceTests(unittest.TestCase):
     """TradingView 当日快照按 UTC 日归档（国外主流平台，离线解析）。"""
 

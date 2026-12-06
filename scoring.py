@@ -607,9 +607,16 @@ def build_all(raw):
     hist_wti_src = _hist_src("wti", 10, "U.S. EIA · WTI Spot Price FOB（官方XLSX核录）",
         "https://www.eia.gov/dnav/pet/hist_xls/RWTCd.xls",
         "EIA官方WTI现货日度；未发布日保持缺失、不用期货冒充")
-    hist_dxy_src = _hist_src("dxy", 20, "Investing.com US Dollar Index Futures(DX·ICE)源页核录",
+    hist_dxy_src = _hist_src("dxy", 20, "Investing.com US Dollar Index Futures(DX·ICE)源页核录 + 东财即期 + TradingView 兜底",
         "https://www.investing.com/currencies/us-dollar-index-historical-data",
-        "美元指数期货连续、非即期DXY基准；即期口径另由东财100.UDI补齐")
+        "美元指数期货连续、非即期DXY基准；即期口径另由东财100.UDI补齐，东财断连时由 TradingView TVC:DXY 即期指数兜底")
+    tv_src = _hist_src("dxy", 5, "TradingView Scanner（scanner.tradingview.com/global/scan）",
+        "https://www.tradingview.com/markets/",
+        "最近3根日线 bar 兜底：TVC:DXY/US02Y/US10Y/US30Y 补东财断连缺口；日期由 TVC:GOLD 锚定，同日核对后才写入")
+    tv_src["anchor"] = ((hist.get("sources") or {}).get("tv_hist") or {}).get("anchor")
+    tv_src["detail"] = ((hist.get("sources") or {}).get("tv_hist") or {}).get("detail")
+    tv_src["not_covered"] = ((hist.get("sources") or {}).get("tv_hist") or {}).get("not_covered")
+    tv_src["added"] = ((hist.get("sources") or {}).get("tv_hist") or {}).get("added")
     hist_wgc_src = _hist_src("wgc_gold", 20, "世界黄金协会 WGC · fsapi 官方日度 LBMA PM 定盘价",
         "https://www.gold.org/goldhub/data/gold-prices",
         "15:00伦敦PM定盘价，官方基准价；非纽约17点收盘、非现货连续报价，与现货/期货分列")
@@ -629,7 +636,8 @@ def build_all(raw):
              src_history_comex=hist_comex_src,src_history_wgc=hist_wgc_src,src_history_spdr=hist_spdr_src,
              src_history_cftc=hist_cftc_src,src_history_brent=hist_brent_src,
              src_history_wti=hist_wti_src,src_history_dxy=hist_dxy_src,
-             src_history_wti_fut=hist_wti_fut_src,src_history_brent_fut=hist_brent_fut_src),
+             src_history_wti_fut=hist_wti_fut_src,src_history_brent_fut=hist_brent_fut_src,
+             src_history_tv=tv_src),
             "retired":raw.get("retired",[]),"views":views,
             "views_note":"机构观点为准入允许域名(11家财经媒体)的公开原文，逐条带URL与发布日期核验、含华尔街投行与国内主要券商，仅为信息摘要非投资建议；分歧如实呈现(看多/看空并存)，不按媒体名洗白旧值，旧无出处观点已退出。平台技术信号已拆分为独立的「技术综合评级」板块，不混入机构观点。",
             "tech_ratings":tech_ratings,"tech_ratings_captured_at":tech_captured_at,

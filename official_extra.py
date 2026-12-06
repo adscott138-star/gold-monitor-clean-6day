@@ -698,6 +698,12 @@ def fetch_spdr_hist(force=False):
     return spdr_hist.fetch_spdr_hist(force=force)
 
 
+def fetch_tv_hist(force=False):
+    """TradingView Scanner 最近 3 根日线兜底（委托 tv_hist 模块）；补美元/美债断连缺口。"""
+    import tv_hist
+    return tv_hist.fetch_tv_hist(force=force)
+
+
 JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "nyfed_rates": fetch_nyfed_rates, "eia_wti": fetch_eia_wti,
         "eia_brent": fetch_eia_brent, "broker_hist": fetch_broker_hist,
@@ -708,7 +714,7 @@ JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "pce_surprise_static": fetch_pce_surprise_static, "fred_static": fetch_fred_static,
         "term_premium_static": fetch_term_premium_static, "comexlive": fetch_comexlive,
         "tradingview_markets": fetch_tradingview_markets, "spot_history": fetch_spot_history,
-        "spdr_hist": fetch_spdr_hist,
+        "spdr_hist": fetch_spdr_hist, "tv_hist": fetch_tv_hist,
         "tv_daily_snapshot": fetch_tv_daily_snapshot}
 
 

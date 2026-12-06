@@ -288,4 +288,19 @@ SOFR 3.92 / EFFR 3.88 / IORB 3.90 / RRP 0.405十亿 / 非农 159293千人 / 广�
 - 结果：六天表 spdr 列 11-27~12-04 六天全满（1027.88 / 1032.44 / 1031.58 / 1029.87 / 1032.72 / 1034.43）；缺失格 18→12。
 - 测试：新增 5 项（档案 XLSX 解析、非 XLSX 拒绝、1trader 表解析、交叉核对超差拒绝、仅接受新日期），**140 项通过**。
 
+## 增量变更：TradingView 补美元/美债缺口（2026-12-06）
+
+| 项 | 实测 / 处理 | 证据 |
+|---|---|---|
+| Scanner 历史深度 | `close`/`close[1]`/`close[2]` 有值，`close[3]` 及更早恒 null | POST `scanner.tradingview.com/global/scan`，40 个偏移字段实测 |
+| 完整日线端点 | `data.tradingview.com/history` TLS 握手被截断（HTTP 000），不可用 | curl -v 定位到 ServerHello 后中断 |
+| 日期锚定 | `TVC:GOLD` 与本地 gold 最近两日逐偏移比对，shift=0，差 0.003% / 0.01% | 12-04 3795.04 vs 3794.92、12-03 3733.64 vs 3733.27 |
+| 补入结果 | dxy 12-03=105.052、12-04=104.945；us30y 12-03=5.428、12-04=5.373 | 六天表缺失格 12→8 |
+| 同日口径核对 | us10y ≤0.013pp、us02y ≤0.006pp、dxy 12-02 差 0.008 | 说明 TVC 与东财同族，可作兜底 |
+| 期货交叉核对 | wti_fut 差 ≤0.31%、brent_fut 差 ≤0.51% | `NYMEX:CL1!`/`ICEEUR:BRN1!` delayed 600s，仅核对不写现货列 |
+
+- 不可补项（显式披露，不静默留空）：EIA 现货 FOB（TV 只有期货）、10 年期 TIPS 实际收益率（`FRED:DFII10` 等均 `symbol_not_exists`）→ wti/brent 6 格、tips10/bei10 2 格保持缺失。
+- 防前视：锚定失败整批拒绝；盘中偏移 0 为未完成 bar，自动前移一位（`test_align_offsets_intraday_shifts_by_one`、`test_offset_dates_drops_intraday_bar`）。
+- 测试：新增 10 项（parse_scan ×2、align ×3、offset_dates、容差、build_records、NOT_COVERED），**150 项通过**。
+
 重现：`DISABLE_BACKGROUND_REFRESH=1 python3 -m unittest discover -v`。
