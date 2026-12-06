@@ -214,6 +214,30 @@ def fetch_nyfed_rates(force=False):
     return cached("nyfed_rates", 21600, run, force=force)
 
 
+def _eia_next_release(book):
+    """从 EIA XLS 的 Contents 表读 "Next Release Date"（官方下次发布日，ISO 字符串）。
+
+    EIA 日度现货序列按周更新，页面只给"下次发布日"而不给待发布日期列表；
+    六天表缺失格的说明据此从"未发布"升级为"官方下次发布 YYYY-MM-DD"。
+    """
+    try:
+        sh = book.sheet_by_name("Contents")
+    except Exception:
+        return None
+    for i in range(sh.nrows):
+        for j in range(sh.ncols):
+            cell = str(sh.cell_value(i, j) or "").strip().rstrip(":").lower()
+            if cell.startswith("next release date"):
+                for k in range(j + 1, sh.ncols):
+                    raw = str(sh.cell_value(i, k) or "").strip()
+                    for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%y"):
+                        try:
+                            return datetime.strptime(raw, fmt).date().isoformat()
+                        except ValueError:
+                            continue
+    return None
+
+
 def fetch_eia_wti(force=False):
     """EIA 官方 WTI 现货日度 XLS（Cushing, OK WTI Spot Price FOB）。"""
     def run():
@@ -236,7 +260,8 @@ def fetch_eia_wti(force=False):
         d, v = pts[-1]
         prev = pts[-2][1] if len(pts) >= 2 else None
         return {"status": "ok", "source": "U.S. EIA · WTI Spot Price FOB", "url": EIA_WTI_XLS,
-                "tier": "A-官方一手", "asof": d, "wti": round(v, 2),
+                "tier": "A-官方一手", "asof": d, "next_release": _eia_next_release(book),
+                "wti": round(v, 2),
                 "wti_prev": round(prev, 2) if prev is not None else None,
                 "history": [{"date": a, "value": b} for a, b in pts[-30:]],
                 "note": "Cushing WTI现货，日度；与黄金反向关系为研究假设，非确定性"}
@@ -268,7 +293,8 @@ def fetch_eia_brent(force=False):
         d, v = pts[-1]
         prev = pts[-2][1] if len(pts) >= 2 else None
         return {"status": "ok", "source": "U.S. EIA · Europe Brent Spot Price FOB", "url": EIA_BRENT_XLS,
-                "tier": "A-官方一手", "asof": d, "brent": round(v, 2),
+                "tier": "A-官方一手", "asof": d, "next_release": _eia_next_release(book),
+                "brent": round(v, 2),
                 "brent_prev": round(prev, 2) if prev is not None else None,
                 "history": [{"date": a, "value": b} for a, b in pts[-30:]],
                 "note": "Europe Brent 现货FOB，日度；未发布日保持缺失，非期货/盘中价"}
@@ -704,6 +730,12 @@ def fetch_tv_hist(force=False):
     return tv_hist.fetch_tv_hist(force=force)
 
 
+def fetch_te_hist(force=False):
+    """Trading Economics 原油期货与美元指数日线（委托 te_hist 模块）。"""
+    import te_hist
+    return te_hist.fetch_te_hist(force=force)
+
+
 JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "nyfed_rates": fetch_nyfed_rates, "eia_wti": fetch_eia_wti,
         "eia_brent": fetch_eia_brent, "broker_hist": fetch_broker_hist,
@@ -714,7 +746,7 @@ JOBS = {"cboe_vix": fetch_cboe_vix, "ecb_fx": fetch_ecb_fx,
         "pce_surprise_static": fetch_pce_surprise_static, "fred_static": fetch_fred_static,
         "term_premium_static": fetch_term_premium_static, "comexlive": fetch_comexlive,
         "tradingview_markets": fetch_tradingview_markets, "spot_history": fetch_spot_history,
-        "spdr_hist": fetch_spdr_hist, "tv_hist": fetch_tv_hist,
+        "spdr_hist": fetch_spdr_hist, "tv_hist": fetch_tv_hist, "te_hist": fetch_te_hist,
         "tv_daily_snapshot": fetch_tv_daily_snapshot}
 
 

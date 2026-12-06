@@ -39,6 +39,24 @@ MAX_POINTS = 40
 
 # 本系统键 -> 券商品种元数据
 PRODUCTS = {
+    "wti_fut": {
+        "name": "WTI 原油期货（新浪 CL）", "unit": "美元/桶", "fetch": "sina", "symbol": "CL",
+        "source": "新浪财经 GlobalFuturesService CL 日线（WTI 原油期货）",
+        "basis": ("新浪财经 WTI 原油期货日线收盘（期货口径）；与 comextive CL 期货列作交叉核对，"
+                  "不冒充 EIA 现货，日界以源站为准"),
+    },
+    "brent_fut": {
+        "name": "Brent 原油期货（新浪 OIL）", "unit": "美元/桶", "fetch": "sina", "symbol": "OIL",
+        "source": "新浪财经 GlobalFuturesService OIL 日线（Brent 原油期货）",
+        "basis": ("新浪财经 Brent 原油期货日线收盘（期货口径）；与 comexlive Brent 期货列作交叉核对，"
+                  "不冒充 EIA 现货，日界以源站为准"),
+    },
+    "tips10": {
+        "name": "美国10年期通胀国债收益率(TIPS实际)", "unit": "%", "fetch": "eastmoney", "secid": "171.UI10Y",
+        "source": "东方财富 push2his 日线 secid=171.UI10Y（美国10年期通胀国债收益率=TIPS实际收益率）",
+        "basis": ("东方财富券商行情平台日度收盘实际收益率；与 Treasury 已核录 TIPS 同日收盘差≤0.06pp，"
+                  "非官方 indicative bid，日界以平台为准"),
+    },
     "us02y": {
         "name": "美国2年期国债收益率", "unit": "%", "fetch": "eastmoney", "secid": "171.US2Y",
         "source": "东方财富 push2his 日线 secid=171.US2Y（美国2年期国债收益率）",
@@ -56,24 +74,6 @@ PRODUCTS = {
         "source": "东方财富 push2his 日线 secid=171.US30Y（美国30年期国债收益率）",
         "basis": ("东方财富券商行情平台日度收盘收益率；非 U.S. Treasury 官方 indicative bid，"
                   "日界/报价时刻以平台为准，仅作同日期历史对照"),
-    },
-    "tips10": {
-        "name": "美国10年期通胀国债收益率(TIPS实际)", "unit": "%", "fetch": "eastmoney", "secid": "171.UI10Y",
-        "source": "东方财富 push2his 日线 secid=171.UI10Y（美国10年期通胀国债收益率=TIPS实际收益率）",
-        "basis": ("东方财富券商行情平台日度收盘实际收益率；与 Treasury 已核录 TIPS 同日收盘差≤0.06pp，"
-                  "非官方 indicative bid，日界以平台为准"),
-    },
-    "wti_fut": {
-        "name": "WTI 原油期货（新浪 CL）", "unit": "美元/桶", "fetch": "sina", "symbol": "CL",
-        "source": "新浪财经 GlobalFuturesService CL 日线（WTI 原油期货）",
-        "basis": ("新浪财经 WTI 原油期货日线收盘（期货口径）；与 comextive CL 期货列作交叉核对，"
-                  "不冒充 EIA 现货，日界以源站为准"),
-    },
-    "brent_fut": {
-        "name": "Brent 原油期货（新浪 OIL）", "unit": "美元/桶", "fetch": "sina", "symbol": "OIL",
-        "source": "新浪财经 GlobalFuturesService OIL 日线（Brent 原油期货）",
-        "basis": ("新浪财经 Brent 原油期货日线收盘（期货口径）；与 comexlive Brent 期货列作交叉核对，"
-                  "不冒充 EIA 现货，日界以源站为准"),
     },
 }
 
@@ -131,7 +131,7 @@ def parse_sina(text):
     return out[-MAX_POINTS:]
 
 
-def fetch_broker_hist(force=False, budget=70):
+def fetch_broker_hist(force=False, budget=80):
     """抓取券商平台美债收益率与原油期货日线；force=True 时重抓。
 
     budget: 单次抓取总预算（秒）。东财持续 RemoteDisconnected 时，8 次重试×20s 超时
@@ -157,8 +157,9 @@ def fetch_broker_hist(force=False, budget=70):
 
         def one(meta):
             last = None
-            # 东财 push2his 偶发 RemoteDisconnected（限流）：4 次退避重试，单次 12s 超时。
-            for attempt in range(4):
+            # 东财 push2his 偶发 RemoteDisconnected（限流）：2 次重试、单次 8s 超时。
+            # 单品种最坏约 18s，配合熔断避免把总预算吃光；新浪期货排在前面，不会被东财拖累。
+            for attempt in range(2):
                 if time.time() - started > budget:
                     raise TimeoutError("券商源抓取超出总预算 %ss" % budget)
                 try:
@@ -166,7 +167,7 @@ def fetch_broker_hist(force=False, budget=70):
                         with sources.EM_LOCK:   # 与 spot_history 串行，避免同时打东财被限流
                             r = sess.get(EM_KLINE + meta["secid"],
                                          headers={"User-Agent": UA, "Referer": EM_REFERER,
-                                                  "Accept": "*/*", "Connection": "keep-alive"}, timeout=12)
+                                                  "Accept": "*/*", "Connection": "keep-alive"}, timeout=8)
                         r.raise_for_status()
                         return parse_eastmoney(r.json())
                     r = sess.get(SINA_FUT + meta["symbol"],
@@ -175,11 +176,22 @@ def fetch_broker_hist(force=False, budget=70):
                     return parse_sina(r.text)
                 except Exception as exc:
                     last = exc
-                    if attempt < 3:
-                        time.sleep(1.0 * (attempt + 1))
+                    if attempt < 1:
+                        time.sleep(1.0)
             raise last
 
+        em_streak = 0          # 东财连续失败品种数
+        EM_CIRCUIT = 2         # 连续 2 个品种彻底失败即熔断，剩余东财品种快速跳过
         for key, meta in PRODUCTS.items():
+            if meta["fetch"] == "eastmoney" and em_streak >= EM_CIRCUIT:
+                out["failed"].append({"key": key, "error": "东财连续 %d 个品种失败，熔断跳过（不耗预算）" % em_streak})
+                inherited = prev_records.get(key)
+                if inherited:
+                    out["records"][key] = inherited
+                    out["sources"][key] = {"status": "stale", "source": meta["source"],
+                                           "count": len(inherited), "asof": inherited[-1]["date"],
+                                           "error": "东财熔断"}
+                continue
             if time.time() - started > budget:
                 out["failed"].append({"key": key, "error": "超出抓取总预算 %ss，跳过" % budget})
                 inherited = prev_records.get(key)
@@ -203,7 +215,11 @@ def fetch_broker_hist(force=False, budget=70):
                 out["records"][key] = recs
                 out["sources"][key] = {"status": "ok", "source": meta["source"],
                                        "count": len(recs), "asof": recs[-1]["date"]}
+                if meta["fetch"] == "eastmoney":
+                    em_streak = 0
             except Exception as exc:
+                if meta["fetch"] == "eastmoney":
+                    em_streak += 1
                 out["failed"].append({"key": key, "error": str(exc)[:120]})
                 inherited = prev_records.get(key)
                 if inherited:

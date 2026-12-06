@@ -466,6 +466,149 @@ class SpotHistorySourceTests(unittest.TestCase):
         self.assertEqual(merged["sources"]["spot_history"]["added"]["gold"], 1)
 
 
+class TreasuryCurveTests(unittest.TestCase):
+    """U.S. Treasury 官方日度曲线：多期限列解析与 2Y/30Y 投影（离线）。"""
+
+    CSV = ('Date,"1 Mo","2 Yr","10 Yr","30 Yr"\n'
+           '12/03/2026,4.29,4.86,5.08,5.42\n'
+           '12/02/2026,4.29,4.86,5.07,5.42\n'
+           '12/01/2026,4.30,4.84,5.06,5.41\n')
+
+    def test_parse_treasury_csv_column_selectable(self):
+        import historical
+        self.assertEqual(historical.parse_treasury_csv(self.CSV, "2 yr")[-1]["value"], 4.86)
+        self.assertEqual(historical.parse_treasury_csv(self.CSV, "10 yr")[-1]["value"], 5.08)
+        self.assertEqual(historical.parse_treasury_csv(self.CSV, "30 yr")[-1]["value"], 5.42)
+
+    def test_parse_treasury_csv_missing_column_raises(self):
+        import historical
+        with self.assertRaises(ValueError):
+            historical.parse_treasury_csv(self.CSV, "20 yr")
+
+    def test_parse_treasury_csv_rejects_html(self):
+        import historical
+        with self.assertRaises(ValueError):
+            historical.parse_treasury_csv("<html>404</html>", "10 yr")
+
+    def test_parse_treasury_curves_multi_column(self):
+        """一次解析投影多个期限键，共用同一份 CSV 文本。"""
+        import historical
+        out = historical.parse_treasury_curves(self.CSV, {"us02y": "2 yr", "us30y": "30 yr"})
+        self.assertEqual(sorted(out), ["us02y", "us30y"])
+        self.assertEqual([r["date"] for r in out["us02y"]],
+                         ["2026-12-01", "2026-12-02", "2026-12-03"])
+
+    def test_treasury_columns_cover_four_keys(self):
+        """官方名义曲线投影 2Y/10Y/30Y，实际曲线投影 TIPS 10Y。"""
+        import historical
+        nominal = historical.TREASURY_COLUMNS["daily_treasury_yield_curve"]
+        real = historical.TREASURY_COLUMNS["daily_treasury_real_yield_curve"]
+        self.assertEqual(sorted(nominal), ["us02y", "us10y", "us30y"])
+        self.assertEqual(real, {"tips10": "10 yr"})
+
+
+class TeHistSourceTests(unittest.TestCase):
+    """Trading Economics 图表数据：解密、日线解析、口径边界与同日核对（离线）。"""
+
+    @staticmethod
+    def _encode(obj, key=None):
+        import base64, json, zlib
+        key = (key or "tradingeconomics-charts-core-api-key").encode()
+        raw = zlib.compress(json.dumps(obj).encode("utf-8"))
+        xored = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw))
+        return json.dumps(base64.b64encode(xored).decode("ascii"))
+
+    def test_decode_payload_roundtrip(self):
+        import te_hist
+        payload = {"series": [{"symbol": "CL1:COM", "data": [[1796342400, 83.15, -1.4, -1.21]]}]}
+        self.assertEqual(te_hist.decode_payload(self._encode(payload)), payload)
+
+    def test_decode_payload_rejects_plain_json(self):
+        import te_hist
+        with self.assertRaises(ValueError):
+            te_hist.decode_payload('{"series": []}')
+
+    def test_parse_series_uses_seconds_timestamp(self):
+        """实测时间戳是秒级（1796342400=2026-12-04Z），不能按毫秒除以 1000。"""
+        import te_hist, datetime
+        payload = {"series": [{"data": [[1796342400, 83.15, -1.4, -1.21],
+                                        [1796256000, 84.36, -0.01, -0.01]]}]}
+        today = datetime.date(2026, 12, 6)
+        recs = te_hist.parse_series(payload, today=today)
+        self.assertEqual([r["date"] for r in recs], ["2026-12-03", "2026-12-04"])
+        self.assertEqual(recs[-1]["value"], 83.15)
+
+    def test_parse_series_drops_today_future_and_bad_rows(self):
+        """当日 bar 未完成、未来日不可用、非数值丢弃、同日取后者。"""
+        import te_hist, datetime
+        payload = {"series": [{"data": [
+            [1796342400, 83.15, 0, 0],
+            [1796342400, 83.99, 0, 0],          # 同日重复 -> 后者为准
+            [1796428800, 999.0, 0, 0],          # 2026-12-05 为当日 -> 排除
+            [1796515200, 999.0, 0, 0],          # 未来日 -> 排除
+            [1796256000, None, 0, 0],           # 非数值 -> 排除
+            ["bad", 1.0, 0, 0],                 # 坏行 -> 排除
+        ]}]}
+        today = datetime.date(2026, 12, 5)
+        recs = te_hist.parse_series(payload, today=today)
+        self.assertEqual([r["date"] for r in recs], ["2026-12-04"])
+        self.assertEqual(recs[0]["value"], 83.99)
+
+    def test_parse_series_empty_raises(self):
+        import te_hist
+        with self.assertRaises(ValueError):
+            te_hist.parse_series({"series": []})
+
+    def test_parse_series_window_limit(self):
+        import te_hist, datetime
+        rows = [[1796342400 - i * 86400, 80.0 + i, 0, 0] for i in range(60)]
+        recs = te_hist.parse_series({"series": [{"data": rows}]}, today=datetime.date(2026, 12, 6), window=10)
+        self.assertEqual(len(recs), 10)
+
+    def test_compare_same_day_tolerance(self):
+        import te_hist
+        spec = te_hist.SPECS["wti_fut"]
+        self.assertTrue(te_hist.compare_same_day(spec, 83.15, 83.07)[0])
+        self.assertFalse(te_hist.compare_same_day(spec, 90.0, 83.07)[0])
+        idx = te_hist.SPECS["dxy"]
+        self.assertTrue(te_hist.compare_same_day(idx, 104.898, 104.945)[0])
+        self.assertFalse(te_hist.compare_same_day(idx, 110.0, 104.945)[0])
+
+    def test_specs_never_target_spot_columns(self):
+        """TE 只有期货口径：SPECS 不得出现 wti/brent 现货键，且现货列必须列在 NOT_COVERED。"""
+        import te_hist
+        self.assertNotIn("wti", te_hist.SPECS)
+        self.assertNotIn("brent", te_hist.SPECS)
+        self.assertIn("wti", te_hist.NOT_COVERED)
+        self.assertIn("brent", te_hist.NOT_COVERED)
+        self.assertEqual(sorted(te_hist.SPECS), ["brent_fut", "dxy", "wti_fut"])
+
+    def test_merge_te_hist_skips_spot_and_deep_history(self):
+        """合并：只写期货/指数列；不往核录区间深处插值；只补新日期。"""
+        import historical
+        from unittest.mock import patch
+        fake = {"status": "ok", "asof": "2026-12-04", "url": "u", "note": "n", "window": 40,
+                "records": {
+                    "wti_fut": [{"date": "2026-12-04", "value": 83.15, "status": "ok", "completed": True}],
+                    "dxy": [{"date": "2026-10-12", "value": 99.0, "status": "ok", "completed": True},
+                            {"date": "2026-12-04", "value": 104.898, "status": "ok", "completed": True}],
+                    "wti": [{"date": "2026-12-04", "value": 1.0, "status": "ok", "completed": True}],
+                },
+                "sources": {}, "conflicts": {}, "not_covered": {}}
+        hist = {"records": {"wti_fut": [{"date": "2026-12-03", "value": 84.37, "status": "ok"}],
+                            "dxy": [{"date": "2026-12-02", "value": 104.85, "status": "ok"}],
+                            "wti": []},
+                "sources": {}}
+        fake_mod = type("M", (), {"fetch_te_hist": staticmethod(lambda force=False: fake)})
+        with patch.dict("sys.modules", {"te_hist": fake_mod}):
+            out = historical._merge_te_hist(hist)
+        self.assertEqual([r["date"] for r in out["records"]["wti_fut"]], ["2026-12-03", "2026-12-04"])
+        # 10-12 距最后一个已有日 12-02 超过 10 天，不插值
+        self.assertEqual([r["date"] for r in out["records"]["dxy"]], ["2026-12-02", "2026-12-04"])
+        # 现货列永不被写入
+        self.assertEqual(out["records"]["wti"], [])
+
+
 class TvHistSourceTests(unittest.TestCase):
     """TradingView Scanner 最近 3 根日线的日期锚定与同日核对（离线）。"""
 

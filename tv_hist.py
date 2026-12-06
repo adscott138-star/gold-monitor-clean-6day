@@ -234,7 +234,8 @@ def build_records(spec, closes, shift, gold_dates, existing_map):
 def fetch_tv_hist(force=False, budget=40):
     """抓取 TradingView 最近 3 个已完成交易日的美元/美债/原油期货收盘。
 
-    返回 records 只含可写入的日期；sources 内附锚定、同日核对、冲突与未覆盖说明。
+    records 含窗口内全部可用日（合并层据此补缺，可重放）；sources 内附锚定、
+    同日核对、冲突与未覆盖说明。
     """
     def run():
         import time
@@ -326,7 +327,9 @@ def fetch_tv_hist(force=False, budget=40):
                 }
                 out["conflicts"][key] = conflicts
                 continue
-            out["records"][key] = new_recs
+            # 存**全部**可用日（含同日已一致的），让合并层自己判断缺失 —— 增量源若只存
+            # "本轮新增"，一旦本地缓存被重建（如全量重抓）就会永久丢数（实测 us30y 12-04 曾因此丢失）。
+            out["records"][key] = recs
             out["conflicts"][key] = conflicts
             out["skipped"][key] = skipped
             out["sources"][key] = {

@@ -303,4 +303,37 @@ SOFR 3.92 / EFFR 3.88 / IORB 3.90 / RRP 0.405十亿 / 非农 159293千人 / 广�
 - 防前视：锚定失败整批拒绝；盘中偏移 0 为未完成 bar，自动前移一位（`test_align_offsets_intraday_shifts_by_one`、`test_offset_dates_drops_intraday_bar`）。
 - 测试：新增 10 项（parse_scan ×2、align ×3、offset_dates、容差、build_records、NOT_COVERED），**150 项通过**。
 
+## 增量变更：Treasury 官方曲线恢复 + 美债主源升级（2026-12-06）
+
+| 端点 | 实测 | 结论 |
+|---|---|---|
+| `push2his.eastmoney.com`（东财 K 线） | HTTP 000，连接被断 | 东财行情 API 整体故障，非单品种限流 |
+| `push2.eastmoney.com`（东财实时） | HTTP 502 | 同上 |
+| `quote.eastmoney.com/stock/171.US10Y.html` | HTTP 200 但 35 KB 纯 SPA 壳，`klines`/数值出现 0 次 | 页面本身不含数据，无法作为数据源 |
+| Treasury 名义曲线 CSV | **HTTP 200**，18.8 KB，231 个交易日，最新 12-03 | 此前记录的"整体 404"已不成立，恢复为主源 |
+| Treasury 实际曲线 CSV / XML | HTTP 200，最新 12-03（无 12-04） | TIPS 12-04 确为官方未发布 |
+
+- 主源升级：`_fetch_treasury_curves` 一次下载名义 CSV 投影 2Y/10Y/30Y、实际 CSV 投影 TIPS 10Y；us02y/us30y 口径由"东财券商收盘"升级为"官方 15:30 indicative bid"。
+- 兜底顺序：官方 → 东财 → TradingView；官方未发布日（12-04）仍走兜底，单元格来源逐格显示实际写入源。
+- 缺陷修复：`broker_hist` 熔断（东财连续 2 品种失败即跳过，实测 108s→66s，新浪期货不再被预算挤掉）；`_fetch_remote` 返回前统一按日期排序。
+- 结果：11-27~12-03 四个美债列全部为官方值；缺失格仍 8，但性质从"抓取失败"变为"官方未发布"（6 格 EIA + 2 格 Treasury）。
+- 测试：新增 5 项（列选择/缺列/HTML 拒绝/多列投影/四键覆盖），**155 项通过**。
+
+## 增量变更：Trading Economics 原油期货/美元指数 + 缺失原因带发布日（2026-12-06）
+
+| 项 | 实测 | 处理 |
+|---|---|---|
+| `charts-api.tradingeconomics.com/markets/CL1:COM?interval=1d&span=1y` | HTTP 200，253 根日线，最新 12-04=83.15 | 解密后解析为 WTI 期货日线 |
+| `CO1:COM`（Brent） | 255 根，最新 12-04=91.63 | 与本地核录同日**完全一致**（12-03 92.94、12-04 91.63） |
+| `DXY:CUR` | 260 根，最新 12-04=104.898 | 与东财 100.UDI 同日差 ≤0.11%，作 dxy 第三层兜底 |
+| `BRN1:COM`/`XTIUSD:CUR`/`USOIL:CUR`/`UKOIL:CUR` | series 为空 | TE 无 EIA 现货 FOB 口径，现货列**不用期货冒充** |
+| `api.tradingeconomics.com` guest | HTTP 410（guest 账号已停用） | 只走页面图表接口 |
+| EIA `RWTCd.xls`/`RBRTEd.xls` | 最新 12-01，`Next Release Date=12/9/2026` | 现货 12-02~12-04 为**官方未发布**，说明写入下次发布日 |
+
+- 解密链：JSON 字符串 → base64 → XOR(`tradingeconomics-charts-core-api-key`) → zlib inflate → JSON；时间戳实测为**秒**级（`1796342400`=2026-12-04Z），代码兼容毫秒。
+- 合并纪律：白名单只写 `wti_fut`/`brent_fut`/`dxy`；只补本地不存在日期且不往核录区间深处插值（最后一个已有日往前 10 天以内）；同日核对（期货 ≤0.8%、指数 ≤0.15%）超差记 conflict 不覆盖。
+- 可重放：本源存**窗口内完整序列**，缓存被重建后仍能补齐；同一缺陷在 `tv_hist` 一并修掉（原只存 `new_recs`，全量重抓后 us30y 12-04 永久丢失）。
+- 结果：缺失格 11 → 8（dxy 12-03=105.052、12-04=104.945；us30y 12-04=5.373），余下 6 格 EIA 未发布 + 2 格 Treasury 未发布；`quality = ok 82 / missing 8 / not_recorded 6`。
+- 测试：新增 9 项（解密往返、拒绝明文 JSON、秒级时间戳、丢弃当日/未来/坏行、窗口截断、容差、SPECS 不含现货键、合并白名单与深度限制），**164 项通过**。
+
 重现：`DISABLE_BACKGROUND_REFRESH=1 python3 -m unittest discover -v`。

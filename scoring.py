@@ -620,12 +620,20 @@ def build_all(raw):
     hist_wgc_src = _hist_src("wgc_gold", 20, "世界黄金协会 WGC · fsapi 官方日度 LBMA PM 定盘价",
         "https://www.gold.org/goldhub/data/gold-prices",
         "15:00伦敦PM定盘价，官方基准价；非纽约17点收盘、非现货连续报价，与现货/期货分列")
-    hist_wti_fut_src = _hist_src("wti_fut", 20, "Investing.com WTI Crude Oil Futures(CL·CME)源页核录",
+    hist_wti_fut_src = _hist_src("wti_fut", 20, "Investing.com WTI Crude Oil Futures(CL·CME)源页核录 + Trading Economics CL1:COM 补新日期",
         "https://www.investing.com/commodities/crude-oil-historical-data",
-        "WTI期货连续、与EIA现货分列，口径不混")
-    hist_brent_fut_src = _hist_src("brent_fut", 20, "Investing.com Brent Oil Futures(LCO·ICE)源页核录",
+        "WTI期货连续、与EIA现货分列，口径不混；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录差≤0.31%）")
+    hist_brent_fut_src = _hist_src("brent_fut", 20, "Investing.com Brent Oil Futures(LCO·ICE)源页核录 + Trading Economics CO1:COM 补新日期",
         "https://www.investing.com/commodities/brent-oil-historical-data",
-        "Brent期货连续、与EIA现货分列，口径不混")
+        "Brent期货连续、与EIA现货分列，口径不混；滚动窗口新日期由 Trading Economics 期货日线补齐（同日与核录完全一致）")
+    te_src = _hist_src("wti_fut", 5, "Trading Economics 图表数据（charts-api.tradingeconomics.com/markets）",
+        "https://zh.tradingeconomics.com/commodity/crude-oil",
+        "日线带真实日期、覆盖约1年：CL1:COM(WTI期货)/CO1:COM(Brent期货)/DXY:CUR(即期指数)；只写期货与即期指数列，不写EIA现货列")
+    te_detail = (hist.get("sources") or {}).get("te_hist") or {}
+    te_src["added"] = te_detail.get("added")
+    te_src["same_day"] = te_detail.get("same_day")
+    te_src["not_covered"] = te_detail.get("not_covered")
+    te_src["window"] = te_detail.get("window")
     return {"indicators":i,"score":sc,"alerts":al,"levels":build_levels(i),
             "scenarios":scenario_weighted(spot=i.get("gold")),"fomc":build_fomc(raw,i),
             "compare":compare,"collected_at":raw.get("collected_at"),"quality":quality,
@@ -637,7 +645,7 @@ def build_all(raw):
              src_history_cftc=hist_cftc_src,src_history_brent=hist_brent_src,
              src_history_wti=hist_wti_src,src_history_dxy=hist_dxy_src,
              src_history_wti_fut=hist_wti_fut_src,src_history_brent_fut=hist_brent_fut_src,
-             src_history_tv=tv_src),
+             src_history_tv=tv_src,src_history_te=te_src),
             "retired":raw.get("retired",[]),"views":views,
             "views_note":"机构观点为准入允许域名(11家财经媒体)的公开原文，逐条带URL与发布日期核验、含华尔街投行与国内主要券商，仅为信息摘要非投资建议；分歧如实呈现(看多/看空并存)，不按媒体名洗白旧值，旧无出处观点已退出。平台技术信号已拆分为独立的「技术综合评级」板块，不混入机构观点。",
             "tech_ratings":tech_ratings,"tech_ratings_captured_at":tech_captured_at,

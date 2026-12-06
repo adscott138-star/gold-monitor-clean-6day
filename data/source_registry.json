@@ -188,9 +188,9 @@
   },
   {
    "name": "US Treasury 收益率曲线",
-   "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/",
+   "url": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
    "status": "ok",
-   "use": "名义/实际收益率与BEI"
+   "use": "名义/实际日度曲线 CSV 为主源：名义投影 2Y/10Y/30Y、实际投影 TIPS 10Y → 六天表 us02y/us10y/us30y/tips10；BEI 按同日名义减实际派生。两个 CSV 端点在 2026-12-06 实测恢复 HTTP 200（此前整体 404）；官方未发布的最新交易日由东财券商日线、再退至 TradingView 兜底"
   },
   {
    "name": "US Treasury Fiscal Data",
@@ -329,6 +329,12 @@
    "url": "https://scanner.tradingview.com/global/scan",
    "status": "ok",
    "use": "POST 批量报价，字段 close/close[1]/close[2] 给最近 3 根日线 bar 收盘（close[3] 及更早恒为 null）。TVC:DXY（即期指数）、TVC:US02Y/US10Y/US30Y（美债收益率）补东财 push2his 断连的最新 1~2 日；NYMEX:CL1!/ICEEUR:BRN1! 期货仅作 wti_fut/brent_fut 交叉核对，不进 EIA 现货列；日期由 TVC:GOLD 与本地已完成日 gold 序列锚定（盘中自动前移一位防前视），同日先核对(收益率≤0.02pp/指数≤0.15%)才写入"
+  },
+  {
+   "name": "Trading Economics 图表数据（日线）",
+   "url": "https://charts-api.tradingeconomics.com/markets/",
+   "status": "ok",
+   "use": "GET /markets/<symbol>?interval=1d&span=1y，需 x-api-key（页面 TEChartsKey）；响应为 JSON 字符串 → base64 → 与 TEObfuscationkey 逐字节 XOR → zlib inflate → JSON，data 行 [秒级时间戳, 收盘, 涨跌额, 涨跌幅%]。实测标的：CL1:COM(WTI期货)、CO1:COM(Brent期货)、DXY:CUR(即期指数)、XAUUSD:CUR/XAGUSD:CUR/XPTUSD:CUR；BRN1:COM、XTIUSD:CUR、USOIL:CUR、UKOIL:CUR 等返回空。只写 wti_fut/brent_fut/dxy，不写 EIA 现货列；同日核对（期货≤0.8%、指数≤0.15%）通过才补新日期；官方 api.tradingeconomics.com guest 账号已停用(410)"
   }
  ]
 }

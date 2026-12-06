@@ -49,16 +49,16 @@ SPDR_URL = "https://www.spdrgoldshares.com/usa/gld/"
 BASIS = {
     "gold": "Investing XAU/USD 同日期历史 Price/Close；供应商日界/收盘时刻未核验，非承诺纽约17点价格",
     "comex": "Investing Gold Futures 同日期历史 Price/Close；合约/换月及结算口径以源页为准，非纽约17点同步报价",
-    "dxy": "Investing US Dollar Index Futures(DX·ICE)期货连续同日期收盘；非ICE官方即期DXY基准；期货口径，日界未核验；滚动窗口新日期由东财100.UDI即期补齐，东财断连时由 TradingView TVC:DXY 即期指数兜底（同为即期口径、非ICE结算、非期货）",
+    "dxy": "Investing US Dollar Index Futures(DX·ICE)期货连续同日期收盘；非ICE官方即期DXY基准；期货口径，日界未核验；滚动窗口新日期由东财100.UDI即期补齐，东财断连时由 TradingView TVC:DXY 即期指数兜底（同为即期口径、非ICE结算、非期货），再退至 Trading Economics DXY:CUR（同日与东财差≤0.11%）",
     "wgc_gold": "WGC 官方日度 LBMA PM 定盘价（15:00伦敦）；官方基准价，非纽约17点收盘、非现货连续报价，与现货/期货分列",
-    "wti_fut": "Investing WTI Crude Oil Futures(CL·CME)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验",
-    "brent_fut": "Investing Brent Oil Futures(LCO·ICE)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验",
+    "wti_fut": "Investing WTI Crude Oil Futures(CL·CME)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验；滚动窗口新日期由 Trading Economics CL1:COM 期货日线补齐（同日与核录差≤0.31%）",
+    "brent_fut": "Investing Brent Oil Futures(LCO·ICE)期货连续同日期收盘；期货口径，与EIA现货分列，日界未核验；滚动窗口新日期由 Trading Economics CO1:COM 期货日线补齐（同日与核录完全一致）",
     "wti": "EIA官方Cushing WTI现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
-    "us10y": "Treasury 官方日度名义10Y曲线（约纽约15:30 indicative bid）；官方CSV已404，滚动窗口新日期由东方财富券商日线171.US10Y补齐（同日差≤0.01pp），非黄金17点收盘",
-    "tips10": "Treasury 官方日度实际10Y曲线（约纽约15:30 indicative bid）；官方CSV已404，新日期由东方财富171.UI10Y（10年期通胀国债实际收益率）补齐（同日差≤0.06pp）",
-    "bei10": "同日期名义10Y减实际10Y；不能混合不同日期；输入可来自Treasury核录或东财券商同日收盘",
-    "us02y": "东方财富券商日线 secid=171.US2Y（美国2年期国债收益率）；非Treasury官方indicative bid，仅同日期对照；东财断连时由 TradingView TVC:US02Y 兜底（同日与东财差≤0.02pp）",
-    "us30y": "东方财富券商日线 secid=171.US30Y（美国30年期国债收益率）；非Treasury官方indicative bid，仅同日期对照；东财断连时由 TradingView TVC:US30Y 兜底（同日与东财差≤0.02pp）",
+    "us10y": "U.S. Treasury 官方日度名义曲线 10 Yr（约纽约15:30 indicative bid，非黄金17点收盘）；官方 CSV 于 2026-12-06 实测恢复 200（此前整体 404）；官方尚未发布的最新交易日由东财 171.US10Y 兜底、东财断连时再退至 TradingView TVC:US10Y",
+    "tips10": "U.S. Treasury 官方日度实际收益率曲线 10 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.UI10Y 兜底（10年期通胀国债实际收益率，同日差≤0.06pp）；TradingView 无此序列，缺则保持缺失",
+    "bei10": "同日期名义10Y减实际10Y；不能混合不同日期；输入可来自 Treasury 官方曲线、东财券商同日收盘或核录",
+    "us02y": "U.S. Treasury 官方日度名义曲线 2 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.US2Y 兜底、东财断连时再退至 TradingView TVC:US02Y",
+    "us30y": "U.S. Treasury 官方日度名义曲线 30 Yr（约纽约15:30 indicative bid）；官方 CSV 于 2026-12-06 实测恢复 200；官方尚未发布的最新交易日由东财 171.US30Y 兜底、东财断连时再退至 TradingView TVC:US30Y",
     "cftc_net": "CFTC官方周报净多（Legacy仅期货088691）；按官方发布日历时刻判定该日17点前已发布的最近一期，周度非每日持仓",
     "spdr": "SPDR官方档案逐日吨数（Tonnes of Gold 列，动态抓取；官方T+1未发布的最新一日由1trader聚合补入并标注）；档案无逐条上线时刻，仅作日度持仓对照，不当作严格时点回测；完整历史再分发须权利方许可",
     "brent": "EIA官方Europe Brent现货FOB日度XLSX（动态抓取）；未发布日保持缺失，不用期货或盘中报价冒充",
@@ -70,10 +70,10 @@ ROW_DEFS = [
     ("gold", "现货金 XAU/USD", 2, "美元/盎司"),
     ("comex", "COMEX 黄金期货（源页口径）", 2, "美元/盎司"),
     ("wgc_gold", "LBMA 黄金定盘价 PM（WGC 官方日度）", 2, "美元/盎司"),
-    ("us02y", "2年期美债收益率（东财/TV兜底）", 3, "%"),
-    ("us10y", "10年期美债收益率", 3, "%"),
-    ("us30y", "30年期美债收益率（东财/TV兜底）", 3, "%"),
-    ("tips10", "10年期TIPS实际收益率", 2, "%"),
+    ("us02y", "2年期美债收益率（Treasury官方）", 3, "%"),
+    ("us10y", "10年期美债收益率（Treasury官方）", 3, "%"),
+    ("us30y", "30年期美债收益率（Treasury官方）", 3, "%"),
+    ("tips10", "10年期TIPS实际收益率（官方）", 2, "%"),
     ("bei10", "10年期盈亏平衡通胀率", 2, "%"),
     ("dxy", "美元指数 DXY（DX核录/东财/TV）", 2, ""),
     ("spdr", "SPDR GLD 每日持仓（官方档案日度）", 2, "吨"),
@@ -242,16 +242,16 @@ def _dedupe(records):
     return [by_date[k] for k in sorted(by_date)]
 
 
-def parse_treasury_csv(text):
-    """Treasury _ust_curve's official CSV endpoint, independently parsed."""
+def parse_treasury_csv(text, column="10 yr"):
+    """Treasury 官方日度曲线 CSV：按 column 指定期限列解析（默认 10 Yr）。"""
     if text.lstrip().startswith("<"):
         raise ValueError("Treasury returned HTML, not CSV")
     reader = csv.DictReader(io.StringIO(text.lstrip("\ufeff")))
     headers = reader.fieldnames or []
     dcol = next((h for h in headers if _header(h) == "date"), None)
-    vcol = next((h for h in headers if _header(h) == "10 yr"), None)
+    vcol = next((h for h in headers if _header(h) == _header(column)), None)
     if dcol is None or vcol is None:
-        raise ValueError("Treasury CSV missing Date or 10 Yr column")
+        raise ValueError("Treasury CSV missing Date or %s column" % column)
     result = []
     for row in reader:
         d, value = _date(row.get(dcol)), _number(row.get(vcol))
@@ -259,8 +259,13 @@ def parse_treasury_csv(text):
             result.append({"date": d.isoformat(), "asof": d.isoformat(),
                            "value": value, "status": "ok"})
     if not result:
-        raise ValueError("Treasury CSV has no valid daily 10Y records")
+        raise ValueError("Treasury CSV has no valid daily %s records" % column)
     return _dedupe(result)
+
+
+def parse_treasury_curves(text, columns):
+    """一次解析官方曲线 CSV 的多个期限列：返回 {key: records}。"""
+    return {key: parse_treasury_csv(text, col) for key, col in columns.items()}
 
 
 def _download(url, parser, source, basis):
@@ -285,6 +290,49 @@ def _download(url, parser, source, basis):
     except Exception as exc:
         return [], {"status": "failed", "source": source, "url": url,
                     "fetched_at": fetched_at, "reason": str(exc)[:240]}
+
+
+TREASURY_COLUMNS = {
+    "daily_treasury_yield_curve": {"us02y": "2 yr", "us10y": "10 yr", "us30y": "30 yr"},
+    "daily_treasury_real_yield_curve": {"tips10": "10 yr"},
+}
+
+
+def _fetch_treasury_curves(years):
+    """U.S. Treasury 官方日度曲线：名义 CSV 一次下载投影 2Y/10Y/30Y，实际 CSV 投影 TIPS 10Y。
+
+    2026-12-06 实测两个 CSV 端点均恢复 HTTP 200（此前整体 404，才改由东财券商日线兜底）。
+    同一 URL 只请求一次、按期限列分别投影，避免 3 个期限重复打官方站。
+    失败按 key 记录 attempts，不写空值；后续动态源（东财/新浪/TradingView）仍可补最新日。
+    """
+    records, sources = {}, {}
+    for kind, cols in TREASURY_COLUMNS.items():
+        for year in sorted(years):
+            url = UST_TEMPLATE.format(year=year, kind=kind)
+            fetched_at = datetime.now(UTC).isoformat()
+            source = ("U.S. Treasury 官方日度名义收益率曲线" if kind == "daily_treasury_yield_curve"
+                      else "U.S. Treasury 官方日度实际收益率曲线")
+            try:
+                response = requests.get(url, timeout=25,
+                                        headers={"User-Agent": "GoldMonitor/1.0 (daily history)"})
+                if response.status_code != 200:
+                    raise ValueError("HTTP %s" % response.status_code)
+                parsed = parse_treasury_curves(response.text, cols)
+            except Exception as exc:
+                for key in cols:
+                    sources.setdefault(key, {"attempts": []})["attempts"].append(
+                        {"status": "failed", "source": source, "url": url, "fetched_at": fetched_at,
+                         "reason": str(exc)[:240]})
+                continue
+            for key, recs in parsed.items():
+                for rec in recs:
+                    rec.update(source=source, url=url, close_basis=BASIS[key])
+                records.setdefault(key, []).extend(recs)
+                sources.setdefault(key, {"attempts": []})["attempts"].append(
+                    {"status": "ok", "source": source, "url": url, "http_status": 200,
+                     "fetched_at": fetched_at, "asof": max(r["date"] for r in recs),
+                     "count": len(recs), "reason": "官方日度曲线已下载；fetched_at不是历史available_at"})
+    return records, sources
 
 
 def _empty_history():
@@ -456,6 +504,78 @@ def _merge_spot_history(history):
     return history
 
 
+def _merge_te_hist(history):
+    """并入 Trading Economics 的原油期货与美元指数日线（带真实日期、覆盖约 1 年）。
+
+    与 TradingView 的增量兜底不同，本源返回**窗口内完整序列**，合并因此可重放：
+    本地缓存被重建后再次合并仍能补齐缺失日，不会因上游缓存写着"本轮无新增"而永久丢数。
+
+    纪律：只写 wti_fut/brent_fut/dxy 三列（期货与即期指数口径），**不写 EIA 现货列**；
+    只补本地不存在的日期，且不往核录区间深处插值（只补最后一个已有日之前 10 天内的洞
+    与之后的新日期）；同日先核对（期货 ≤0.8%、指数 ≤0.15%），超差不覆盖、记 conflict。
+    """
+    history = dict(history)
+    history["records"] = {k: list(v) for k, v in (history.get("records") or {}).items() if isinstance(v, list)}
+    history["sources"] = dict(history.get("sources") or {})
+    try:
+        import te_hist
+        data = te_hist.fetch_te_hist(force=False)
+    except Exception as exc:
+        history["sources"]["te_hist"] = {"status": "failed", "reason": str(exc)[:160]}
+        return history
+    if data.get("status") != "ok":
+        history["sources"]["te_hist"] = {
+            "status": data.get("status", "failed"),
+            "reason": str(data.get("reason") or data.get("error") or "")[:200],
+            "detail": data.get("sources"),
+        }
+        return history
+
+    added, same_day, conflicts = {}, {}, {}
+    # 白名单：本源只有期货与即期指数口径，任何现货键（wti/brent）一律不写
+    allowed = set(getattr(te_hist, "SPECS", None) or {"wti_fut", "brent_fut", "dxy"})
+    for key, recs in (data.get("records") or {}).items():
+        if key not in BASIS or key not in allowed or not recs:
+            continue
+        existing = history["records"].setdefault(key, [])
+        covered = {_date(r.get("date")) for r in existing if _date(r.get("date"))}
+        max_day = max(covered) if covered else None
+        cutoff = (max_day - timedelta(days=10)) if max_day else None
+        before = len(existing)
+        same_day[key] = []
+        for rec in recs:
+            day = _date(rec.get("date"))
+            if day is None or rec.get("value") is None:
+                continue
+            if day in covered:
+                chk = rec.get("same_day_check") or {}
+                if chk:
+                    same_day[key].append({"date": day.isoformat(), "trading_economics": rec["value"],
+                                          "local": chk.get("local"), "diff": chk.get("diff")})
+                continue
+            if cutoff is not None and day < cutoff:
+                continue          # 核录区间深处的历史不由动态源改写
+            existing.append(rec)
+            covered.add(day)
+        added[key] = len(existing) - before
+        conflicts[key] = list((data.get("conflicts") or {}).get(key) or [])
+        if added[key] > 0:
+            prior = history["sources"].get(key) or {}
+            if prior.get("status") == "failed":
+                history["sources"][key] = dict(
+                    prior, status="ok", upstream_status="failed",
+                    trading_economics_backfill=added[key],
+                    reason=("上游源失败；新日期由 Trading Economics 日线补齐，"
+                            "原始失败保留在 upstream_status"))
+    history["sources"]["te_hist"] = {
+        "status": "ok", "asof": data.get("asof"), "captured_at": data.get("captured_at"),
+        "url": data.get("url"), "note": data.get("note"), "window": data.get("window"),
+        "added": added, "same_day": same_day, "conflicts": conflicts,
+        "not_covered": data.get("not_covered"), "detail": data.get("sources"),
+    }
+    return history
+
+
 def _merge_tv_hist(history):
     """并入 TradingView Scanner 最近 3 个交易日的美元指数/美债收益率兜底收盘。
 
@@ -607,7 +727,8 @@ def _merge_eia_spot(history):
                              "close_basis": basis})
             covered.add(day)
         added[key] = len(existing) - before
-        states[ck] = {"status": "ok", "asof": data.get("asof"), "url": data.get("url")}
+        states[ck] = {"status": "ok", "asof": data.get("asof"), "url": data.get("url"),
+                      "next_release": data.get("next_release")}
     history["sources"].update({"eia_spot": {"status": "ok", "added": added, "states": states,
                                             "note": "EIA官方WTI/Brent现货日度并入对照表；未发布日保持缺失，不冒充期货"}})
     return history
@@ -623,11 +744,6 @@ def _fetch_remote():
                 for k, url in URLS.items()]
     else:
         history_note = "Investing 自动接口已剔除；保留已核录证据，不发起后台请求"
-    for year in sorted(years):
-        for key, kind in (("us10y", "daily_treasury_yield_curve"),
-                          ("tips10", "daily_treasury_real_yield_curve")):
-            jobs.append((key, UST_TEMPLATE.format(year=year, kind=kind), parse_treasury_csv,
-                         "U.S. Treasury 官方日度CSV", BASIS[key]))
     history = {"schema": SCHEMA, "status": "ok", "records": {}, "sources": {},
                "auto_source_note": history_note if not source_registry.automatic_history_enabled() else None,
                "calendar": {"status": "missing", "url": CME_URL,
@@ -639,6 +755,13 @@ def _fetch_remote():
             history["records"].setdefault(key, []).extend(records)
             # Keep year-specific source diagnostics, including partial failures.
             history["sources"].setdefault(key, {"attempts": []})["attempts"].append(state)
+    # 官方日度曲线：一次下载投影 4 个键（2Y/10Y/30Y 名义 + 10Y 实际），优先于券商源
+    treasury_records, treasury_sources = _fetch_treasury_curves(years)
+    for key, recs in treasury_records.items():
+        history["records"].setdefault(key, []).extend(recs)
+    for key, state in treasury_sources.items():
+        entry = history["sources"].setdefault(key, {"attempts": []})
+        entry.setdefault("attempts", []).extend(state["attempts"])
     for key, records in history["records"].items():
         history["records"][key] = _dedupe(records)
         attempts = history["sources"][key]["attempts"]
@@ -654,6 +777,7 @@ def _fetch_remote():
     history = _merge_comexlive(history)
     history = _merge_broker_hist(history)
     history = _merge_tv_hist(history)
+    history = _merge_te_hist(history)
     history = _merge_eia_spot(history)
     # A successfully parsed page provides actual dates within its displayed
     # date range, not an invented exchange-wide holiday calendar.
@@ -664,6 +788,10 @@ def _fetch_remote():
                                "dates": sorted(set(gold)), "coverage_start": min(gold),
                                "coverage_end": max(gold),
                                "reason": "仅源页显示范围内可核验；范围外日历未核验"}
+    # 各 merge 追加的记录不保证有序；统一按日期排序，避免 recs[-1] 被当成"最新"时取错
+    for key in list(history["records"]):
+        history["records"][key] = sorted(history["records"][key],
+                                         key=lambda r: str(r.get("date") or ""))
     history.update(build_compare({"history": history}, now=current))
     # 'ok' means the envelope/diagnostics can be cached, NOT all sources work.
     # Individual failures and quality.complete are the source of truth.
@@ -745,12 +873,12 @@ def _source(key, history):
         default_source, default_url = "世界黄金协会 WGC · 官方日度 LBMA PM 定盘价", "https://www.gold.org/goldhub/data/gold-prices"
     elif key in URLS:
         default_source, default_url = "Investing.com 历史数据", URLS[key]
-    elif key in ("us02y", "us30y"):
-        default_source = "东方财富券商日线"
-        default_url = "https://quote.eastmoney.com/"
-    elif key in ("us10y", "tips10", "bei10"):
-        default_source = "U.S. Treasury 官方CSV（已404）/东财券商补齐"
-        default_url = UST_TEMPLATE.format(year=_now().year, kind=("daily_treasury_real_yield_curve" if key == "tips10" else "daily_treasury_yield_curve"))
+    elif key in ("us02y", "us10y", "us30y", "tips10", "bei10"):
+        default_source = ("U.S. Treasury 官方日度实际收益率曲线" if key == "tips10"
+                          else "U.S. Treasury 官方日度名义收益率曲线" if key != "bei10"
+                          else "名义10Y减实际10Y（同日期派生）")
+        default_url = UST_TEMPLATE.format(year=_now().year,
+            kind=("daily_treasury_real_yield_curve" if key == "tips10" else "daily_treasury_yield_curve"))
     else:
         default_source = {"cftc_net": "CFTC 官方周度报告", "spdr": "SPDR Gold Trust", "score": "系统当日评分档案"}.get(key, "未接入")
         default_url = {"cftc_net": CFTC_URL, "spdr": SPDR_URL}.get(key)
@@ -789,8 +917,12 @@ def _daily_cell(key, day, lookup, history):
         failed = src.get("status") == "failed"
         reason = src.get("reason") if failed else "当日历史缺失；不前值填充、不使用实时快照"
         if not failed and key in ("wti", "brent"):
-            reason = ("EIA 尚未发布该日现货 FOB 值（日度数据通常滞后 1~3 个工作日）；"
-                      "TradingView 只有期货（NYMEX:CL1!/ICEEUR:BRN1!）、无 EIA 现货口径，按纪律不用期货或盘中价冒充")
+            eia = ((history.get("sources") or {}).get("eia_spot") or {}).get("states") or {}
+            nxt = (eia.get("eia_wti" if key == "wti" else "eia_brent") or {}).get("next_release")
+            reason = ("EIA 官方日度现货 FOB 尚未发布该日（序列按周更新%s）；"
+                      "Trading Economics 与 TradingView 均只有期货（CL1:COM/CO1:COM、NYMEX:CL1!/ICEEUR:BRN1!），"
+                      "无 EIA 现货口径，按纪律不用期货或盘中价冒充"
+                      % ("，官方下次发布 " + nxt if nxt else ""))
         elif not failed and key in ("tips10", "bei10"):
             reason = ("该日实际收益率未取得（Treasury 官方 CSV 已 404、东财该日断连）；"
                       "TradingView 无 10 年期 TIPS 实际收益率序列，不用名义收益率反推")
